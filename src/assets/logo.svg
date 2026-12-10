@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke="#5AD1B3" stroke-width="5" stroke-linejoin="round">
+  <title>three.js game platform</title>
+  <path d="M60 10 L103 35 L103 85 L60 110 L17 85 L17 35 Z"/>
+  <path d="M17 35 L60 60 L103 35 M60 60 L60 110"/>
+  <path d="M38.5 47.5 L38.5 97.5 M81.5 47.5 L81.5 97.5 M38.5 22.5 L81.5 47.5 M81.5 22.5 L38.5 47.5" stroke-opacity="0.35" stroke-width="3"/>
+</svg>

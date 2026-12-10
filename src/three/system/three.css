@@ -1,0 +1,54 @@
+.page-viewer, #page-viewer, #my-page-viewer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 1000;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  color: #5AD1B3; /* Three template accent (mint) */
+  background-color: #121721; /* Three template base (night slate) */
+  contain: layout style paint; /* Isolates layout, style, and paint for better performance */
+  isolation: isolate; /* Creates a new stacking context to reduce compositing overhead */
+}
+
+.div-viewer, #div-viewer, #my-div-viewer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 1000;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  color: #5AD1B3; /* Three template accent (mint) */
+  background-color: #121721; /* Three template base (night slate) */
+  contain: layout style paint; /* Isolates layout, style, and paint for better performance */
+  isolation: isolate; /* Creates a new stacking context to reduce compositing overhead */
+}
+
+.canvas, #canvas, #my-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  z-index: 1001;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  will-change: auto; /* Hints browser to optimize for potential changes */
+}
+
+/* The element the viewer appends its canvas to: it fills the viewer, the canvas fills it. */
+.canvas-host {
+  position: absolute;
+  inset: 0;
+}

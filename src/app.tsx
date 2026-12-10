@@ -1,0 +1,40 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { DefaultPreloader } from './chrome/loading';
+import { ReactRouterNavAdapter } from './routing/adapter';
+import Home from './pages/Home';
+import './app.css'
+
+// Note: All three.js imports stay inside the PlayRoute lazy load chunk
+const PlayRoute = lazy(() => import('./routing/router'));
+
+/**
+ * The router's basename. The app must boot under ANY serving prefix: "/" in dev, but "/play/<shareId>/" when a
+ * published build is served by the platform. With a relative vite base (base: "./"), import.meta.env.BASE_URL is "./";
+ * resolving it against the document's URL yields the real mount point at runtime. Passing BASE_URL straight to the
+ * router gives basename "/./", which matches nothing.
+ * @returns The basename path.
+ */
+function appBasename(): string {
+  return new URL(import.meta.env.BASE_URL, window.location.href).pathname;
+}
+
+/** The app shell: the landing page on "/" and the three.js game on "/play". */
+function App() {
+  return (
+    <BrowserRouter basename={appBasename()}>
+      <ReactRouterNavAdapter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/play" element={
+            <Suspense fallback={<DefaultPreloader />}>
+              <PlayRoute />
+            </Suspense>
+          } />
+        </Routes>
+      </ReactRouterNavAdapter>
+    </BrowserRouter>
+  )
+}
+
+export default App
