@@ -12,13 +12,9 @@
 //   PLAY_ORIGIN  The origin of the page that plays the sample (default http://localhost:5173, the Vite dev server).
 //                It is the only origin a sign-in may return to, and the origin of the printed play URLs. Set it when
 //                the dev server runs elsewhere, e.g. `PLAY_ORIGIN=http://localhost:5174 npm run game-server`.
-//   GAME_SERVER_TOKEN  Your game server token, needed by server version 2.0.0 or later (see README.md, Networking). Set
-//                it in the environment or in .env.local, which Git ignores; the environment wins. Never write it here.
-//   GAME_SERVER_LICENSE_URL  Optional: another App Builder address to check the token with. Read from the same places.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import process from "node:process";
-import { parseEnv } from "node:util";
-import { createGameServer, DEFAULT_GAME_SERVER_CONFIG } from "@codewrx/web-game-server";
+import { createGameServer } from "@codewrx/web-game-server";
 
 /** The game the sample joins (NETWORK_SAMPLE_GAME_ID). */
 const GAME_ID = "three-template";
@@ -54,13 +50,6 @@ const DEDICATED_SCENE = {
 };
 /** Exit code when the server state this launcher needs is missing. */
 const MISSING_STATE_EXIT_CODE = 1;
-/** The file beside package.json that may hold the game server token. Git ignores it. */
-const LOCAL_ENVIRONMENT_FILE = ".env.local";
-/** The server options this launcher reads from the environment, as [config key, variable name]. */
-const LICENSE_OPTIONS = [
-    ["token", "GAME_SERVER_TOKEN"],
-    ["licenseUrl", "GAME_SERVER_LICENSE_URL"],
-];
 
 /**
  * @typedef {object} TestDiscordProfile The profile a test session is issued for.
@@ -100,31 +89,12 @@ async function issueTabSession(serverState, tabNumber) {
     return grant.token;
 }
 
-/**
- * Reads the game server token settings for createGameServer, which does not read .env.local by itself. The environment
- * wins over .env.local, and an empty value counts as not set. Options the installed server does not know are left out,
- * because it refuses unknown ones: versions before 2.0.0 have no token.
- * @returns {Record<string, string>} The config entries to add.
- */
-function readLicenseConfig() {
-    const localEnvironment = existsSync(LOCAL_ENVIRONMENT_FILE) ? parseEnv(readFileSync(LOCAL_ENVIRONMENT_FILE, "utf8")) : {};
-    /** @type {Record<string, string>} */
-    const licenseConfig = {};
-    for (const [optionName, variableName] of LICENSE_OPTIONS) {
-        const value = process.env[variableName] || localEnvironment[variableName];
-        const isKnownOption = optionName in DEFAULT_GAME_SERVER_CONFIG;
-        if (isKnownOption && value) licenseConfig[optionName] = value;
-    }
-    return licenseConfig;
-}
-
 if (!existsSync(SESSION_MODULE_FILE)) {
     console.warn(`start-game-server: ${SESSION_MODULE_FILE} is not built, so dedicated joins will fail; run \`npm run build:server\` (npm run game-server does it for you).`);
 }
 await createGameServer({
     handleSignals: true,
     config: {
-        ...readLicenseConfig(),
         games: [{ id: GAME_ID, name: "ThreeTemplate networked sample" }],
         discordSignIn: {
             enabled: true,

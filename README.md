@@ -107,18 +107,6 @@ Open the two printed `/play?mode=NetworkGameMode&token=…` URLs in two tabs and
 tab sees the other tab's capsule. F8 shows the network stats overlay. If the dev server runs on another port, start
 the server with `PLAY_ORIGIN=http://localhost:<port> npm run game-server`.
 
-**The game server token.** Server version 2.0.0 or later needs a token to start, on your own computer too; 1.x versions
-need none. Make one in the codewrx App Builder under **Settings → Game Servers** (it needs an active monthly plan), then
-put it in a file named `.env.local` beside `package.json`:
-
-```bash
-GAME_SERVER_TOKEN=cwgs_...
-```
-
-Git ignores that file, and a `GAME_SERVER_TOKEN` already set in your shell wins over it. Keep the name exactly as it is:
-Vite puts variables that start with `VITE_` into the game every player downloads. Never write the token in game code or
-in a file you commit. It is not `GAME_SERVER_ADMIN_TOKEN`, which is the server's admin password.
-
 ## Trying an unreleased toolkit build
 
 `@threejs-toolkit/next` installs from npm like any other dependency. To try a library change from the workspace
