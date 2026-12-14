@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { platformLogo, spinnerLogo } from "./loading";
 import GameManager from "../three/globals";
-import { BridgeMessage } from "../messaging/protocol.ts";
-import type { MessageData } from "../messaging/protocol.ts";
+import { BridgeMessage } from "@threejs-toolkit/next/messaging";
+import type { MessageData } from "@threejs-toolkit/next/messaging";
 import "./splash.css";
 
 /** The fields of an `OnLoadProgress` message the splash reads. */

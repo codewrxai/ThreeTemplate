@@ -120,13 +120,16 @@ export default defineConfig(({ mode }) => ({
         // otherwise the eager landing entry would statically import the engine.
         advancedChunks: {
           groups: [
+            // The toolkit's engine-free message bus, first: the splash and GameManager import it on page load, so it must
+            // never land in the three chunk (the rest of @threejs-toolkit/next is engine code and goes there).
+            { name: "toolkit-messaging", test: /[\\/]node_modules[\\/]@threejs-toolkit[\\/]next[\\/]dist[\\/]messaging[\\/]/ },
             // Vite's injected preload helper ("\0vite/preload-helper.js") is used by every chunk with dynamic imports.
             // Isolate it in its own tiny eager chunk so it is never emitted into the three chunk.
             { name: "preload-helper", test: /preload-helper/ },
             // React first, so no React module is ever captured by the engine group.
             // engineChunkGuardPlugin fails the build if any page-load chunk reaches the three chunk.
             { name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
-            { name: "three", test: /[\\/]node_modules[\\/]three[\\/]/ },
+            { name: "three", test: /[\\/]node_modules[\\/](three|@threejs-toolkit[\\/]next)[\\/]/ },
             { name: "vendor", test: /node_modules/ },
           ],
         },
@@ -169,7 +172,6 @@ export default defineConfig(({ mode }) => ({
       clientFiles: [
         "./src/routing/router.tsx",
         "./src/three/**/*.{ts,tsx}",
-        "./src/messaging/**/*.ts",
         "./src/scripts/**/*.{ts,tsx}",
       ],
     },

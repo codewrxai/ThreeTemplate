@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { MessageData } from "../../messaging/protocol.ts";
+import type { MessageData } from "@threejs-toolkit/next/messaging";
 import GameManager from "../globals";
 import { readNavStateStore, useUnifiedNavigation } from "./platform";
 

@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback } from "react";
+import { Object3D } from "three";
+import type { PerspectiveCamera, Scene } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -13,16 +16,21 @@ import type { ThreeViewerContext } from "./viewer";
 import CustomOverlay from "../../chrome/overlay";
 import SplashScreen from "../../chrome/splash";
 import GameManager from "../globals";
-import { BridgeMessage } from "../../messaging/protocol.ts";
-import { createGameMode } from "../classes/ThreeGameMode";
-import type { ThreeGameMode } from "../classes/ThreeGameMode";
-// Registers the template's game modes by name. Add an import here for each game mode you write.
+import { SceneController, SceneManager } from "@threejs-toolkit/next/scenemanager";
+import type { SceneHost, ScriptComponent, ScriptComponentClass } from "@threejs-toolkit/next/scenemanager";
+import { BridgeMessage } from "@threejs-toolkit/next/messaging";
+// Registers the template's classes by name. Add an import here for each game mode or script component you write.
 import "../classes/DefaultGameMode";
+import "../classes/Spinner";
+import "../classes/NetworkPlayer";
+import "../classes/NetworkGameMode";
 
 import "./three.css";
 
 /** The game mode used when neither the props nor the navigation state name one. */
 const DEFAULT_GAME_MODE = "DefaultGameMode";
+/** The name of the object the game mode lives on, as on the BabylonJS platform. */
+const GAME_MODE_NODE_NAME = "GameMode";
 /** Draco mesh decoder folder, copied from the installed three package by scripts/copy-decoders.mjs. */
 const DRACO_DECODER_PATH = "scripts/draco/";
 /** KTX2 (Basis Universal) transcoder folder, copied from the installed three package by scripts/copy-decoders.mjs. */
@@ -141,10 +149,40 @@ async function loadScene(context: ThreeViewerContext, sceneUrl: string): Promise
 }
 
 /**
+ * Finds the game mode class registered under a name, falling back to the default game mode.
+ * @param gameModeName The registered name from the navigation state.
+ * @returns The class to create, or null when not even the default is registered.
+ */
+function resolveGameModeClass(gameModeName: string): ScriptComponentClass | null {
+  const gameModeClass: ScriptComponentClass | null = SceneManager.GetClass(gameModeName);
+  if (gameModeClass != null) return gameModeClass;
+  console.warn(`ThreeSceneViewer: no game mode is registered as "${gameModeName}"; starting ${DEFAULT_GAME_MODE}.`);
+  return SceneManager.GetClass(DEFAULT_GAME_MODE);
+}
+
+/**
+ * Creates the game mode on its own "GameMode" object and attaches it, as the BabylonJS platform's viewer does.
+ * @param scene The scene.
+ * @param gameModeName The registered name.
+ * @returns The game mode, or null when no class could be created.
+ */
+function createGameMode(scene: Scene, gameModeName: string): ScriptComponent | null {
+  const gameModeClass: ScriptComponentClass | null = resolveGameModeClass(gameModeName);
+  if (gameModeClass == null) return null;
+  const gameModeNode: Object3D = new Object3D();
+  gameModeNode.name = GAME_MODE_NODE_NAME;
+  scene.add(gameModeNode);
+  const gameMode: ScriptComponent = new gameModeClass(gameModeNode, scene, { _registerComponentAlias: false });
+  SceneManager.AttachScriptComponent(gameMode, gameMode.getClassName(), true);
+  return gameMode;
+}
+
+/**
  * The three.js scene viewer for the `/play` route. It keeps the BabylonJS platform viewer's props and navigation-state
- * contract: it loads the scene named in the navigation state behind the React splash screen, starts the named game
- * mode, posts `OnLoadProgress` and `OnLoadComplete` on the shared bus, and composes the splash, the canvas and the
- * React overlay.
+ * contract: it loads the scene named in the navigation state behind the React splash screen, posts `OnLoadProgress` on
+ * the shared bus, attaches the scene's authored script components, starts the named game mode as a `SceneController`
+ * (which lifts the splash through `SceneManager.HideSplashScreen` once the scene renders smoothly), drives the
+ * component loop every frame, and composes the splash, the canvas and the React overlay.
  */
 function ThreeSceneViewer(props: SceneViewerProps) {
   const { fullPage, gameMode, sceneUrl, auxiliaryData, allowQueryParams, enableCustomOverlay } = props;
@@ -152,36 +190,44 @@ function ThreeSceneViewer(props: SceneViewerProps) {
 
   const createScene = useCallback(async (context: ThreeViewerContext): Promise<void> => {
     const resolved: ResolvedScene = resolveScene({ gameMode, sceneUrl, auxiliaryData, allowQueryParams }, location?.state);
-    let gameModeInstance: ThreeGameMode | null = null;
+    const host: SceneHost = {
+      get renderer(): WebGPURenderer { return context.renderer; },
+      canvas: context.canvas,
+      get camera(): PerspectiveCamera { return context.camera; },
+      setCamera: context.setCamera,
+      gltf: null,
+      sceneUrl: resolved.sceneUrl,
+      auxiliaryData: resolved.auxiliaryData,
+    };
+    SceneManager.SetSceneHost(context.scene, host);
+    context.setFrameCallback((deltaSeconds: number) => SceneManager.TickBeforeRender(context.scene, deltaSeconds));
+    context.setAfterRenderCallback(() => SceneManager.TickAfterRender(context.scene));
     context.addDisposeCallback(() => {
-      gameModeInstance?.dispose();
+      SceneManager.DisposeScene(context.scene);
       GameManager.SetDebugState(null);
     });
+    let isControllerStarted: boolean = false;
     try {
       GameManager.EventBus.PostMessage(BridgeMessage.LoadProgress, { percent: 0, message: "Loading Scene ..." });
+      const gameModeInstance: ScriptComponent | null = createGameMode(context.scene, resolved.gameModeName);
       const gltf: GLTF | null = resolved.sceneUrl != null ? await loadScene(context, resolved.sceneUrl) : null;
       if (context.isDisposed()) return;
-      if (gltf != null) context.scene.add(gltf.scene);
-      gameModeInstance = createGameMode(resolved.gameModeName);
-      if (gameModeInstance == null) console.warn(`ThreeSceneViewer: no game mode is registered as "${resolved.gameModeName}".`);
-      await gameModeInstance?.start({
-        renderer: context.renderer,
-        scene: context.scene,
-        camera: context.camera,
-        canvas: context.canvas,
-        gltf,
-        bus: GameManager.EventBus,
-        auxiliaryData: resolved.auxiliaryData,
-        setCamera: context.setCamera,
-      });
-      if (context.isDisposed()) return;
-      if (gameModeInstance != null) context.setFrameCallback((deltaSeconds: number) => gameModeInstance?.update(deltaSeconds));
+      if (gltf != null) {
+        context.scene.add(gltf.scene);
+        host.gltf = gltf;
+        SceneManager.AttachAuthoredComponents(gltf.scene, context.scene);
+      }
       GameManager.SetDebugState({ renderer: context.renderer, scene: context.scene, camera: context.camera });
+      if (gameModeInstance instanceof SceneController) {
+        isControllerStarted = true;
+        await gameModeInstance.preCreateScene(resolved.auxiliaryData);
+      }
     } catch (loadError) {
       console.error(`ThreeSceneViewer: failed to load the scene "${resolved.sceneUrl}".`, loadError);
+      isControllerStarted = false;
     } finally {
-      // Always lift the splash, so a failed load never leaves it up for good.
-      if (!context.isDisposed()) GameManager.EventBus.PostMessage(BridgeMessage.LoadComplete, { percent: 100 });
+      // The splash always lifts: a controller lifts it once the scene is ready; anything else lifts it here.
+      if (!context.isDisposed() && !isControllerStarted) SceneManager.HideSplashScreen(context.scene);
     }
   }, [gameMode, sceneUrl, auxiliaryData, allowQueryParams, location]);
 

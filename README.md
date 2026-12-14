@@ -21,43 +21,64 @@ GLB with any registered game mode.
 | Path | What it is |
 |---|---|
 | `src/three/system/viewer.tsx` | `BaseThreeViewer`: canvas, `WebGPURenderer` (WebGL 2 fallback), resize, render loop, teardown |
-| `src/three/system/three.tsx` | `ThreeSceneViewer`: reads the navigation state, loads the GLB behind the splash, starts the game mode |
-| `src/three/classes/ThreeGameMode.ts` | The game entry point: `start(context)`, `update(deltaSeconds)`, `dispose()`, plus `registerGameMode` |
-| `src/three/classes/DefaultGameMode.ts` | Lights and frames the scene with an orbit camera; answers `demo:ping` |
-| `src/three/globals.ts` | `GameManager`: `EventBus`, `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
-| `src/messaging/protocol.ts` | The message contract, identical in every multi-platform template |
-| `src/messaging/WindowMessageBus.ts` | The bus the game and the React chrome share, over `window.postMessage` |
+| `src/three/system/three.tsx` | `ThreeSceneViewer`: reads the navigation state, loads the GLB behind the splash, attaches its authored components, starts the game mode |
+| `src/three/classes/DefaultGameMode.ts` | A `SceneController`: lights and frames the scene with an orbit camera; answers `demo:ping` |
+| `src/three/classes/Spinner.ts` | A script component authored on the sample scene's FountainOrb in Blender: it spins and bobs |
+| `src/three/classes/NetworkGameMode.ts`, `NetworkPlayer.ts` | The networked sample: a Shared session with one capsule per tab |
+| `src/three/globals.ts` | `GameManager`: `EventBus` (the library's shared bus), `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
+| `scripts/start-game-server.mjs` | `npm run game-server`: the local Web Game Server with a test sign-in |
 | `src/chrome/` | Splash screen, preloader and the React overlay (menus go here) |
 | `content/` | `sample-scene.blend`, its generator `build_sample_scene.py`, and the GLB exports in `content/export/` |
 
+Script components, scene controllers, `SceneManager`, the message bus, the message contract and networking come from
+the library **`@threejs-toolkit/next`** (`ThreeToolkit/` in the workspace; its `README.md` is the full guide).
+
 ## Writing a game
 
-Write a game mode and register it:
+A game mode is a `SceneController` registered by name; gameplay is script components with the Babylon Toolkit
+lifecycle (`awake`, `start`, `update`, `late`, `fixed`, `destroy`, …):
 
 ```typescript
-import { ThreeGameMode, registerGameMode } from "./ThreeGameMode";
-import type { GameModeContext } from "./ThreeGameMode";
+import { Object3D, Scene } from "three";
+import { SceneController, SceneManager } from "@threejs-toolkit/next/scenemanager";
+import type { ScriptComponentProperties } from "@threejs-toolkit/next/scenemanager";
 
-/** Spins the loaded scene and tells the overlay when the player pauses. */
-export class SpinGameMode extends ThreeGameMode {
-    /** Turn rate of the scene, in radians per second. */
+/** Spins the tower of the sample scene and pauses when the React menu asks it to. */
+export class TowerGameMode extends SceneController {
+    /** Turn rate of the tower, in radians per second. */
     private static readonly TURN_RATE: number = 0.5;
+    /** The tower node from the GLB, found by its Blender object name. */
+    private tower: Object3D | null = null;
+    /** True while the menu has paused the game. */
+    private isPaused: boolean = false;
 
-    public start(context: GameModeContext): void {
-        super.start(context);
-        context.bus.OnMessage("game:pause", () => context.bus.PostMessage("game:paused", true));
+    constructor(transform: Object3D, scene: Scene, properties: ScriptComponentProperties = {}, alias: string = "TowerGameMode") {
+        super(transform, scene, properties, alias);
     }
 
-    public update(deltaSeconds: number): void {
-        this.context?.gltf?.scene.rotateY(SpinGameMode.TURN_RATE * deltaSeconds);
+    /** Finds the tower and listens for pause requests from the React chrome. */
+    protected async createScene(): Promise<void> {
+        this.tower = this.scene.getObjectByName("Tower") ?? null;
+        SceneManager.EventBus.OnMessage<{ paused: boolean }>("game:pause", (data) => {
+            this.isPaused = data.paused;
+        });
+    }
+
+    /** Turns the tower while the game runs. */
+    protected update(): void {
+        if (this.isPaused || this.tower == null) return;
+        this.tower.rotateY(TowerGameMode.TURN_RATE * this.getDeltaSeconds());
     }
 }
 
-registerGameMode("SpinGameMode", () => new SpinGameMode());
+SceneManager.RegisterClass("TowerGameMode", TowerGameMode);
 ```
 
 Import it once in `src/three/system/three.tsx` beside `DefaultGameMode`, then open it with
-`navigate('/play', { gameMode: 'SpinGameMode', sceneUrl: '/scenes/my-level.glb' })`.
+`navigate('/play', { gameMode: 'TowerGameMode', sceneUrl: '/scenes/sample-scene.glb' })`. A script component looks the
+same with `ScriptComponent` as the base class; attach it in code (`new Spinner(object, scene, properties)`) or author it
+in Blender as the custom property `toolkit` (see `content/build_sample_scene.py`, which authors the `Spinner`). Find
+components with `SceneManager.FindScriptComponent(object, "Spinner")`.
 
 React talks to the game over `GameManager.EventBus` — `PostMessage` for events, `Request` for questions that need an
 answer. Keep per-frame values (speed, timers, bars) out of React state and off the bus: write them into the DOM from
@@ -72,6 +93,44 @@ production, host them and set `VITE_SCENE_BASE_URL` (with a trailing slash). Reb
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 \
     --python content/build_sample_scene.py
 ```
+
+## Networking
+
+The networked sample runs a Shared session on a local Web Game Server:
+
+```bash
+npm run game-server   # starts the server on ws://localhost:2567 and prints two play URLs
+npm run dev           # in a second terminal
+```
+
+Open the two printed `/play?mode=NetworkGameMode&token=…` URLs in two tabs and move with WASD or the arrow keys: each
+tab sees the other tab's capsule. F8 shows the network stats overlay. If the dev server runs on another port, start
+the server with `PLAY_ORIGIN=http://localhost:<port> npm run game-server`.
+
+**The game server token.** Server version 2.0.0 or later needs a token to start, on your own computer too; 1.x versions
+need none. Make one in the codewrx App Builder under **Settings → Game Servers** (it needs an active monthly plan), then
+put it in a file named `.env.local` beside `package.json`:
+
+```bash
+GAME_SERVER_TOKEN=cwgs_...
+```
+
+Git ignores that file, and a `GAME_SERVER_TOKEN` already set in your shell wins over it. Keep the name exactly as it is:
+Vite puts variables that start with `VITE_` into the game every player downloads. Never write the token in game code or
+in a file you commit. It is not `GAME_SERVER_ADMIN_TOKEN`, which is the server's admin password.
+
+## Trying an unreleased toolkit build
+
+`@threejs-toolkit/next` installs from npm like any other dependency. To try a library change from the workspace
+before it is released, install the workspace copy over it (it builds, packs and unpacks the library into
+`node_modules`):
+
+```bash
+node ../../ThreeToolkit/scripts/install-local.mjs .
+```
+
+A plain `npm install` afterwards puts the released version from the lockfile back. Once the change is published,
+raise the dependency here and run `npm install` to record it.
 
 ## Links
 

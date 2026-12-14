@@ -2,8 +2,8 @@
 
 import type { Camera, Scene } from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { BridgeMessage } from "../messaging/protocol.ts";
-import { WindowMessageBus } from "../messaging/WindowMessageBus.ts";
+import { BridgeMessage, getSharedMessageBus } from "@threejs-toolkit/next/messaging";
+import type { WindowMessageBus } from "@threejs-toolkit/next/messaging";
 import type { INavigationState, UnifiedNavigateFunction } from "./system/platform";
 
 /** Where {@link GameManager.SaveGameState} keeps the global state. */
@@ -39,8 +39,6 @@ export interface DebugState {
  * so the router adapter can load it without pulling the engine onto the landing page.
  */
 class GameManager {
-    /** The shared window message bus, created on first use. */
-    private static windowMessageBus: WindowMessageBus | null = null;
     /** The router's navigate function, set by the router adapter while `/play` is mounted. */
     private static reactNavigationFunction: UnifiedNavigateFunction | null = null;
     /** The global game state object. */
@@ -49,14 +47,14 @@ class GameManager {
     private static debugState: DebugState | null = null;
 
     /**
-     * The message bus the game and the React chrome share (the Babylon Toolkit EventBus API plus `Request`).
+     * The message bus the game and the React chrome share (the Babylon Toolkit EventBus API plus `Request`): the same
+     * instance as `SceneManager.EventBus`.
      * @example
      * GameManager.EventBus.OnMessage("game:paused", (data) => console.info("paused", data));
      * GameManager.EventBus.PostMessage("game:paused", true);
      */
     public static get EventBus(): WindowMessageBus {
-        if (GameManager.windowMessageBus == null) GameManager.windowMessageBus = new WindowMessageBus(window);
-        return GameManager.windowMessageBus;
+        return getSharedMessageBus();
     }
 
     /** The global game state: any discrete values the game and the chrome share (never per-frame telemetry). */

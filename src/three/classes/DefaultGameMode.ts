@@ -1,8 +1,9 @@
-import { Box3, Color, DirectionalLight, HemisphereLight, Mesh, Object3D, OrthographicCamera, Vector3 } from "three";
+import { Box3, Color, DirectionalLight, HemisphereLight, Mesh, Object3D, OrthographicCamera, PerspectiveCamera, Scene, Vector3 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { MessageData, MessageEnvelope } from "../../messaging/protocol.ts";
-import { ThreeGameMode, registerGameMode } from "./ThreeGameMode";
-import type { GameModeContext } from "./ThreeGameMode";
+import { SceneController, SceneManager } from "@threejs-toolkit/next/scenemanager";
+import type { ScriptComponentProperties } from "@threejs-toolkit/next/scenemanager";
+import type { MessageData, MessageEnvelope } from "@threejs-toolkit/next/messaging";
 
 /** The request the overlay's ping button sends; the default game mode answers it with `{ pong: true }`. */
 export const DEMO_PING_MESSAGE = "demo:ping";
@@ -34,33 +35,50 @@ const ORBIT_DAMPING_FACTOR = 0.08;
 const EMPTY_SCENE_RADIUS = 10;
 
 /**
- * The game mode the template starts with: shows the loaded scene lit by a sky and a sun, frames it with an orbit
- * camera, and answers the `demo:ping` request so the overlay can prove the message bus works in both directions.
+ * The game mode the template starts with: lights the loaded scene with a sky and a sun, frames it with an orbit camera,
+ * and answers the `demo:ping` request so the overlay can prove the message bus works in both directions.
  */
-export class DefaultGameMode extends ThreeGameMode {
-    /** The orbit camera controls; null before `start`. */
+export class DefaultGameMode extends SceneController {
+    /** The orbit camera controls; null before `createScene`. */
     private orbitControls: OrbitControls | null = null;
-    /** The lights this game mode added, removed again on dispose. */
+    /** The lights this game mode added, removed again on destroy. */
     private readonly addedLights: Object3D[] = [];
-    /** The `demo:ping` handler, kept so dispose can remove it. */
+    /** The `demo:ping` handler, kept so destroy can remove it. */
     private readonly pingHandler = (_data: MessageData, envelope: MessageEnvelope): void => {
-        this.context?.bus.Reply(envelope, { pong: true });
+        SceneManager.EventBus.Reply(envelope, { pong: true });
     };
 
     /**
-     * Lights the scene, turns on shadows, frames the camera on the scene and starts answering `demo:ping`.
-     * @param context The viewer context.
+     * Creates the game mode on the host's "GameMode" object.
+     * @param transform The object the game mode lives on.
+     * @param scene The scene.
+     * @param properties Authored or host-given properties.
+     * @param alias The registered name.
      */
-    public start(context: GameModeContext): void {
-        super.start(context);
-        const { scene, renderer, camera, canvas, bus } = context;
-        scene.background = new Color(SKY_COLOR);
+    constructor(transform: Object3D, scene: Scene, properties: ScriptComponentProperties = {}, alias: string = "DefaultGameMode") {
+        super(transform, scene, properties, alias);
+    }
+
+    /**
+     * Lights the scene, turns on shadows, frames the camera on the scene and starts answering `demo:ping`. Runs while
+     * every component is paused, before the splash lifts.
+     * @param _data The navigation state's `auxiliaryData` (unused by the default game mode).
+     */
+    protected async createScene(_data?: unknown): Promise<void> {
+        const renderer: WebGPURenderer | null = SceneManager.GetRenderer(this.scene);
+        const camera: PerspectiveCamera | null = SceneManager.GetActiveCamera(this.scene);
+        if (renderer == null || camera == null) {
+            console.warn("DefaultGameMode: no renderer host is set for this scene.");
+            return;
+        }
+        const canvas: HTMLCanvasElement | null = SceneManager.GetRenderCanvas(this.scene);
+        this.scene.background = new Color(SKY_COLOR);
         renderer.shadowMap.enabled = true;
-        const sceneBounds: Box3 = new Box3().setFromObject(scene);
+        const sceneBounds: Box3 = new Box3().setFromObject(this.scene);
         const sceneCenter: Vector3 = sceneBounds.isEmpty() ? new Vector3() : sceneBounds.getCenter(new Vector3());
         const sceneRadius: number = sceneBounds.isEmpty() ? EMPTY_SCENE_RADIUS : sceneBounds.getSize(new Vector3()).length() / 2;
-        this.addLights(context, sceneCenter, sceneRadius);
-        this.enableShadows(scene);
+        this.addLights(sceneCenter, sceneRadius);
+        this.enableShadows(this.scene);
         camera.position.copy(sceneCenter).addScaledVector(CAMERA_VIEW_DIRECTION.clone().normalize(), sceneRadius * CAMERA_DISTANCE_IN_RADII);
         camera.near = sceneRadius / 100;
         camera.far = sceneRadius * 20;
@@ -70,34 +88,29 @@ export class DefaultGameMode extends ThreeGameMode {
         this.orbitControls.enableDamping = true;
         this.orbitControls.dampingFactor = ORBIT_DAMPING_FACTOR;
         this.orbitControls.update();
-        bus.OnMessage(DEMO_PING_MESSAGE, this.pingHandler);
+        SceneManager.EventBus.OnMessage(DEMO_PING_MESSAGE, this.pingHandler);
     }
 
-    /**
-     * Advances the orbit camera's damping.
-     * @param deltaSeconds Seconds since the previous frame.
-     */
-    public update(deltaSeconds: number): void {
-        this.orbitControls?.update(deltaSeconds);
+    /** Advances the orbit camera's damping. */
+    protected update(): void {
+        this.orbitControls?.update(this.getDeltaSeconds());
     }
 
     /** Stops answering `demo:ping`, releases the orbit controls and removes the lights. */
-    public dispose(): void {
-        this.context?.bus.RemoveHandler(DEMO_PING_MESSAGE, this.pingHandler);
+    protected destroy(): void {
+        SceneManager.EventBus.RemoveHandler(DEMO_PING_MESSAGE, this.pingHandler);
         this.orbitControls?.dispose();
         this.orbitControls = null;
         for (const light of this.addedLights) light.removeFromParent();
         this.addedLights.length = 0;
-        super.dispose();
     }
 
     /**
      * Adds a sky light and a shadow-casting sun sized to the scene.
-     * @param context The viewer context.
      * @param sceneCenter The scene's bounding-box centre.
      * @param sceneRadius The scene's bounding radius, in meters.
      */
-    private addLights(context: GameModeContext, sceneCenter: Vector3, sceneRadius: number): void {
+    private addLights(sceneCenter: Vector3, sceneRadius: number): void {
         const hemisphereLight: HemisphereLight = new HemisphereLight(HEMISPHERE_SKY_COLOR, HEMISPHERE_GROUND_COLOR, HEMISPHERE_INTENSITY);
         const sunLight: DirectionalLight = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
         sunLight.position.copy(sceneCenter).addScaledVector(SUN_DIRECTION.clone().normalize(), sceneRadius * 2);
@@ -114,7 +127,7 @@ export class DefaultGameMode extends ThreeGameMode {
         shadowCamera.near = SUN_SHADOW_NEAR_PLANE;
         shadowCamera.far = sceneRadius * 4;
         shadowCamera.updateProjectionMatrix();
-        context.scene.add(hemisphereLight, sunLight, sunLight.target);
+        this.scene.add(hemisphereLight, sunLight, sunLight.target);
         this.addedLights.push(hemisphereLight, sunLight, sunLight.target);
     }
 
@@ -131,4 +144,4 @@ export class DefaultGameMode extends ThreeGameMode {
     }
 }
 
-registerGameMode("DefaultGameMode", () => new DefaultGameMode());
+SceneManager.RegisterClass("DefaultGameMode", DefaultGameMode);

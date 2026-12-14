@@ -18,19 +18,36 @@ organized and depend on each other._
   platform; three.js, Unreal Engine WASM and Unity WebGL are the others). It is a copy of AppTemplate whose only real
   difference is what renders on the `/play` route.
 - `src/main.tsx` → `src/app.tsx` (router; Home eager, `/play` lazy in the `three` chunk). `src/three/` holds the
-  three.js host: `system/viewer.tsx` (`BaseThreeViewer`: its own canvas per mount, `WebGPURenderer` with the WebGL 2
-  fallback, resize, render loop, teardown), `system/three.tsx` (`ThreeSceneViewer`: navigation state → GLB load →
-  game mode → splash / canvas / overlay), `system/platform.tsx` (router-agnostic navigation context),
-  `system/sceneload.ts` (`SceneLoad` → `/play` → generation bump), `globals.ts` (engine-free `GameManager`),
-  `classes/` (game modes) and `mount.tsx` (SSR-safe lazy mount). `src/messaging/` holds the message contract
-  (`protocol.ts`, identical in every non-BabylonJS template) and `WindowMessageBus.ts`. `src/chrome/` is the React
-  chrome (splash, loading, overlay).
+  three.js host:
+  - `system/viewer.tsx` (`BaseThreeViewer`: its own canvas per mount, `WebGPURenderer` with the WebGL 2 fallback,
+    resize, render loop with before- and after-render callbacks, teardown);
+  - `system/three.tsx` (`ThreeSceneViewer`: navigation state → scene host → game mode → GLB load → authored
+    components → `preCreateScene`);
+  - `system/platform.tsx`, `system/sceneload.ts`;
+  - `globals.ts` (engine-free `GameManager`, whose `EventBus` is the library's shared bus);
+  - `classes/` (`DefaultGameMode`, `NetworkGameMode`, and the components `Spinner` and `NetworkPlayer`), each
+    imported once by `three.tsx`, plus `NetworkSampleConfig.ts`, the networked sample's DOM-free configuration shared
+    by the browser and the dedicated server;
+  - `mount.tsx`.
+
+  Script components, scene controllers, `SceneManager`, the message bus, the message contract and networking come
+  from the library **`@threejs-toolkit/next`** (`ThreeToolkit/` in the workspace). `src/chrome/` is the React chrome
+  (splash, loading, overlay).
 - `content/` holds the game content: `sample-scene.blend`, its generator `build_sample_scene.py` and the exports in
   `content/export/`. `vite-scene-content.ts` serves `content/export/` at `/scenes/` in development and preview; a
   production build points `VITE_SCENE_BASE_URL` at the hosted copy. Nothing is copied into `public/` or `src/`.
 - `scripts/copy-decoders.mjs` (run on `postinstall`) copies the Draco and Basis (KTX2) decoders from the installed
   `three` package into `public/scripts/draco/` and `public/scripts/basis/`; `vite-three-decoders.ts` points three's
   default decoder URLs at those copies so each decoder ships once.
+- `server/dedicated-session.ts` is the networked sample's dedicated-server session module. `npm run build:server`
+  (`vite.server.config.ts`, an SSR build with `ssr.noExternal: true`) bundles it into one self-contained
+  `dist-server/dedicated-session.js` (git-ignored).
+- `scripts/start-game-server.mjs` (`npm run game-server`, which runs `npm run build:server` first) starts the Web Game
+  Server for local development with a test sign-in and the on-demand dedicated scene `three-sample`
+  (`content/export/sample-scene.glb`, `sessionModule: "dist-server/dedicated-session.js"`, 8 players, 60 idle
+  seconds), and prints per tab one Shared `/play?mode=NetworkGameMode&token=…` URL and one dedicated
+  `/play?mode=NetworkGameMode&net=dedicated&token=…` URL (`PLAY_ORIGIN` changes the page origin it allows and prints,
+  default `http://localhost:5173`).
 
 ## Game Systems  _(current-state — replace/merge)_
 _Each system, its responsibility, and its boundaries (what it owns vs. what it
@@ -40,23 +57,60 @@ delegates). One subsection per system._
 
 - **Owns:** the renderer, scene, default camera, render loop and the scene load. It reads `gameMode`, `sceneUrl` and
   `auxiliaryData` from the navigation state (router state first, the session-stored copy after a reload), and in
-  development from `?scene=<url>` and `?mode=<GameMode>`. It loads the scene with `GLTFLoader` (Draco, KTX2, meshopt),
-  posts `OnLoadProgress` while downloading and `OnLoadComplete` when the game mode has started (always, so a failed
-  load never leaves the splash up).
+  development from `?scene=<url>` and `?mode=<GameMode>`. It loads the scene with `GLTFLoader` (Draco, KTX2, meshopt)
+  and posts `OnLoadProgress` while downloading. It hands the renderer, canvas, camera, loaded glTF and `auxiliaryData`
+  to the library as the scene host, drives the library's component loop from its frame callbacks, attaches the GLB's
+  authored components (glTF extras), and calls the game mode's `preCreateScene`; the splash lifts through
+  `SceneManager.HideSplashScreen` (it posts `OnLoadComplete`), and on a failed load or a missing game mode the viewer
+  calls it itself, so the splash never stays up.
 - **Boundaries:** game logic lives in a game mode, never in the viewer. The viewer disposes the scene's geometries,
   materials and textures on teardown.
 
-### Game modes
+### Game modes and script components
 
-- **Owns:** gameplay. A game mode extends `ThreeGameMode` (`start(context)`, `update(deltaSeconds)`, `dispose()`) and
-  registers itself by name with `registerGameMode`; the context gives the renderer, scene, camera, canvas, loaded glTF,
-  the message bus and `auxiliaryData`. `DefaultGameMode` lights and frames the scene with an orbit camera and answers
-  the request `demo:ping` with `{ pong: true }`.
+- **Owns:** gameplay.
+  - A game mode is a `SceneController` (`@threejs-toolkit/next`) registered with `SceneManager.RegisterClass` and
+    picked by name: the prop, then the navigation state, then `?mode=` in development, else `DefaultGameMode`. An
+    unknown name falls back to `DefaultGameMode` with a warning.
+  - Its `createScene(data)` runs while every component is paused. Script components (`ScriptComponent`) have the
+    Babylon Toolkit lifecycle (`awake`, `start`, `ready`, `reveal`, `update`, `late`, `step` / `fixed` on a 0.02 s
+    fixed step, `after`, `destroy`) and are found with `SceneManager.FindScriptComponent` and its family.
+  - Components are attached in code (`new Klass(object, scene, properties)`) or authored in Blender as the custom
+    property `toolkit` (glTF extras).
+  - `DefaultGameMode` lights and frames the scene with an orbit camera and answers `demo:ping` with `{ pong: true }`.
+    The sample scene's FountainOrb carries an authored `Spinner`.
+
+### Networking
+
+- **Owns:** multiplayer, through the library's port of the Babylon Toolkit Networking (Photon Fusion 2.1.1 model)
+  on the Web Game Server.
+  - `NetworkSampleConfig.ts` holds what every peer must agree on: the game id `three-template`, the session names,
+    the dedicated scene name `three-sample`, the network input `NetworkPlayerInput` (`moveX`, `moveZ`, registered with
+    `NetworkRunner.setDefaultInputDefinition`), `registerNetworkSample()` (classes, input definition; idempotent),
+    `createNetworkSampleStartArguments()` (the shared `startGame` fields with the code-built `NetworkPlayer` runtime
+    prefab) and `spawnNetworkSamplePlayer`. Browser and server use the same file, so the prefab table hash matches.
+  - `NetworkGameMode` (open `/play?mode=NetworkGameMode`) joins the Shared session `three-template-sample` of the
+    game id `three-template` on `ws://localhost:2567` and spawns a `NetworkPlayer` capsule (NetworkObject +
+    NetworkTransform). With `&net=dedicated` it instead joins the dedicated session `three-template-dedicated` as a
+    `Client`, asking for the on-demand scene `three-sample`; the server spawns each player's capsule with input
+    authority given to that player and despawns it when the player leaves. It leaves the session when `/play` unmounts
+    or the page is hidden for good (`pagehide`), so a closed tab's capsule disappears at once.
+  - Movement is network input in every mode: `NetworkGameMode` fills `NetworkPlayerInput` from WASD or the arrow keys
+    on the input-authority peer (its key listeners exist only when `runner.isPlayer`), and `NetworkPlayer` moves the
+    capsule from `getInput` in `fixedUpdateNetwork` on the state-authority peer, so Shared and Server mode move alike.
+    A capsule is named and coloured as local by input authority.
+  - `server/dedicated-session.ts` exports `startDedicatedSession(context)`, which calls `startDedicatedServerSession`
+    from `@threejs-toolkit/next/headless` with `registerNetworkSample` and the shared start arguments; it imports no
+    DOM code.
+  - Locally, `npm run game-server` gives each tab a test sign-in token (`?token=`, read in development only).
+- **Boundaries:** the default game mode never touches the network. Nothing per-frame crosses the bus. The dedicated
+  server loads the scene GLB without textures and holds no physics engine.
 
 ### Message bus
 
-- **Owns:** messages between the game and the React chrome. `GameManager.EventBus` is a `WindowMessageBus`: the
-  Babylon Toolkit EventBus API (`OnMessage`, `PostMessage`, `RemoveHandler`, `ResetHandlers`, `Dispose`) plus
+- **Owns:** messages between the game and the React chrome. `GameManager.EventBus` is the library's shared
+  `WindowMessageBus` (`getSharedMessageBus()` from `@threejs-toolkit/next/messaging`, the same instance as
+  `SceneManager.EventBus`): the Babylon Toolkit EventBus API (`OnMessage`, `PostMessage`, `RemoveHandler`, `ResetHandlers`, `Dispose`) plus
   `Request` and `Reply`, over `window.postMessage` in the envelope `{ source: "eventbus", message, data?, binary?,
   requestId?, replyTo? }`. Only messages from this window, at this origin, with the `eventbus` tag are delivered;
   binary payloads are transferred. Replies settle their request and never reach handlers.
@@ -66,10 +120,12 @@ delegates). One subsection per system._
 _Naming, file/folder organization, script-component patterns, state management,
 styling, error handling, testing patterns actually used in this repo._
 
-- Prefer ESM imports throughout. Files in `src/messaging/` use erasable TypeScript only (no enums, namespaces or
-  parameter properties) and import each other with the `.ts` extension, so Node runs their tests directly.
-- `src/messaging/protocol.ts` is copied word for word between the multi-platform templates; change it in all of them
-  or none.
+- Prefer ESM imports throughout. The chrome (`src/chrome/`, `globals.ts`, `sceneload.ts`) imports only
+  `@threejs-toolkit/next/messaging`, never the library's root or `scenemanager` entries, which load three.js.
+- The message contract is the library's `src/messaging/protocol.ts`, copied word for word between the multi-platform
+  templates (UnityTemplate and UnrealTemplate keep their own copies); change it in all of them or none.
+- `vite.config.ts` keeps the library's messaging modules in the `toolkit-messaging` chunk and the rest of the library
+  in the `three` chunk.
 - Home and everything it imports stay three.js-free: the engine loads only with the `/play` chunk
   (`vite-engine-chunk-guard.ts` fails the build if a page-load chunk imports the `three` chunk).
 - React chrome keeps only discrete state: the splash and overlay change state on bus events, never per frame, and
@@ -88,6 +144,31 @@ relitigate settled choices. Append new entries; supersede rather than delete._
   the Babylon Toolkit runtime and its service worker) and the Babylon decoders in `public/scripts` were removed. The
   renderer is three's `WebGPURenderer`, which falls back to its WebGL 2 backend by itself, so one renderer class
   covers both. Scenes are GLBs exported from Blender and served from `content/export/`, never copied.
+- **Script components and the toolkit library (2026-12-11):**
+  - The template's own game-mode base class, its name registry and `src/messaging/` were removed. Game modes are
+    `SceneController`s, and gameplay is script components from `@threejs-toolkit/next`, the Babylon Toolkit
+    programming model on three.js. This supersedes the 2026-12-09 design, in which a game mode extended the
+    template's own base class and three.js had no component system.
+  - Components live outside `userData`. Authored ones come from glTF extras (`userData.toolkit`). The loop runs
+    from the viewer's frame callbacks.
+  - Networking is the library's one-to-one port, wire-compatible with the unchanged Web Game Server.
+  - Class fields compile with assignment semantics (`useDefineForClassFields: false`), so a game's field on a
+    `NetworkBehaviour` subclass never replaces the networked accessor the runtime installs.
+- **Networked sample on a three.js dedicated server (2026-12-11, threejs-dedicated-server D8–D11):**
+  - One `NetworkSampleConfig.ts` is shared by the browser and the server's session module, so the input definition
+    and the runtime prefab table (and its hash) are identical on every peer.
+  - The sample moves by network input in every mode. Rejected: a second, Server-only movement path.
+  - `net=dedicated` selects the dedicated path; without it the sample stays Shared. The session module is built by
+    `npm run build:server` into `dist-server/`, and `npm run game-server` always offers the on-demand scene.
+  - Until the next `@codewrx/web-game-server` release is published, the template runs a locally copied server build:
+    `Runtime/SVR/lib/` copied over `node_modules/@codewrx/web-game-server/lib/` (the package's dependencies are
+    unchanged). Publishing that release and bumping the devDependency is the user's step.
+- **The toolkit library comes from npm (2026-12-11, create-threejs-toolkit F3):** `@threejs-toolkit/next` 1.0.0 is
+  published, and the lockfile records it from the registry, so a fresh clone installs. Supersedes installing it only
+  with `install-local.mjs`, which stays the way to try an unreleased library change.
+- **The game server comes from npm (2026-12-11, threejs-dedicated-server F1):** `@codewrx/web-game-server` 1.0.8 is
+  published with dedicated session modules, and the devDependency and lockfile name it from the registry. Supersedes
+  the locally copied server build of D11.
 
 ## Dependencies  _(current-state — replace/merge)_
 _Runtime and build dependencies with versions, and why each is here. Nothing new
@@ -96,6 +177,12 @@ lands without an entry._
 - **three** `^0.187.0` — the engine (renderer, glTF loader, decoders, orbit controls).
 - **@types/three** `^0.187.0` — its type declarations.
 - **react**, **react-dom**, **react-router-dom** — the app shell and routing.
+- **@threejs-toolkit/next** `^1.0.0` — script components, scene controllers, the message bus and networking
+  (from npm; `node ../../ThreeToolkit/scripts/install-local.mjs .` installs the workspace copy over it to try an
+  unreleased library change).
+- **@colyseus/sdk** `^0.18.10` — the Web Game Server's client, loaded only by `NetworkGameMode`.
+- **@codewrx/web-game-server** `1.0.8` (dev) — the local game server behind `npm run game-server`, including the
+  dedicated session module that hosts the networked sample on a three.js runner.
 
 ---
 

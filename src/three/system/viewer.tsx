@@ -39,6 +39,11 @@ export interface ThreeViewerContext {
      */
     setFrameCallback(frameCallback: ((deltaSeconds: number) => void) | null): void;
     /**
+     * Sets the function called once per frame right after the scene is drawn.
+     * @param afterRenderCallback The function to call; null to stop.
+     */
+    setAfterRenderCallback(afterRenderCallback: (() => void) | null): void;
+    /**
      * Registers clean-up that runs when this mount is torn down, before the scene is disposed.
      * @param disposeCallback The clean-up function.
      */
@@ -90,6 +95,7 @@ function BaseThreeViewer(props: ThreeViewerProps) {
         let disposeRequested: boolean = false;
         let renderer: WebGPURenderer | null = null;
         let frameCallback: ((deltaSeconds: number) => void) | null = null;
+        let afterRenderCallback: (() => void) | null = null;
         let previousFrameTime: number | null = null;
         const disposeCallbacks: Array<() => void> = [];
         const canvas: HTMLCanvasElement = document.createElement("canvas");
@@ -110,7 +116,7 @@ function BaseThreeViewer(props: ThreeViewerProps) {
         };
 
         /**
-         * Runs one frame: the game's frame callback, then the draw.
+         * Runs one frame: the game's frame callback, the draw, then the after-render callback.
          * @param frameTime The animation loop's timestamp, in milliseconds.
          */
         const renderFrame = (frameTime: number): void => {
@@ -119,6 +125,7 @@ function BaseThreeViewer(props: ThreeViewerProps) {
             previousFrameTime = frameTime;
             if (frameCallback != null) frameCallback(Math.min(elapsedSeconds, MAX_FRAME_DELTA_SECONDS));
             renderer.render(scene, activeCamera);
+            if (afterRenderCallback != null) afterRenderCallback();
         };
 
         const viewerContext: ThreeViewerContext = {
@@ -132,6 +139,7 @@ function BaseThreeViewer(props: ThreeViewerProps) {
                 resizeToCanvas();
             },
             setFrameCallback: (callback: ((deltaSeconds: number) => void) | null): void => { frameCallback = callback; },
+            setAfterRenderCallback: (callback: (() => void) | null): void => { afterRenderCallback = callback; },
             addDisposeCallback: (disposeCallback: () => void): void => { disposeCallbacks.push(disposeCallback); },
         };
 
@@ -167,6 +175,7 @@ function BaseThreeViewer(props: ThreeViewerProps) {
             disposeRequested = true;
             window.removeEventListener("resize", resizeToCanvas);
             frameCallback = null;
+            afterRenderCallback = null;
             for (const disposeCallback of disposeCallbacks.reverse()) {
                 try { disposeCallback(); } catch (disposeError) { console.warn(disposeError); }
             }

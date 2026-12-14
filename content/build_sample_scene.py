@@ -9,6 +9,7 @@ slab, a few distinct props (a tower, a gate, a fountain, trees) and a field of c
 datablock on purpose, so a later optimization pass has repeated geometry to turn into linked duplicates or instances.
 """
 
+import json
 import math
 import os
 import sys
@@ -137,13 +138,22 @@ def add_gate(materials):
 
 
 def add_fountain(materials):
-    """Adds a fountain: a ring basin and a gold sphere on a column, left of centre."""
+    """Adds a fountain: a ring basin and a gold sphere on a column, left of centre. The sphere carries an authored
+    `Spinner` script component (the `toolkit` custom property), so it spins and bobs in the game."""
     bpy.ops.mesh.primitive_torus_add(major_radius=1.6, minor_radius=0.35, location=(-6.0, -2.0, 0.35))
     finish_object(bpy.context.active_object, "FountainBasin", materials["stone"], smooth=True)
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.25, depth=1.6, location=(-6.0, -2.0, 0.8))
     finish_object(bpy.context.active_object, "FountainColumn", materials["stone"], smooth=True)
     bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.6, location=(-6.0, -2.0, 2.1))
-    finish_object(bpy.context.active_object, "FountainOrb", materials["gold"], smooth=True)
+    fountain_orb = finish_object(bpy.context.active_object, "FountainOrb", materials["gold"], smooth=True)
+    # A script component authored as content: Blender custom properties export as glTF extras, which the
+    # toolkit reads from userData.toolkit (@threejs-toolkit/next, D4).
+    fountain_orb["toolkit"] = json.dumps({
+        "components": [
+            {"klass": "PROJECT.Spinner", "order": 0,
+             "properties": {"auto__degreesPerSecond": 60, "auto__bobHeight": 0.2, "auto__bobFrequency": 0.5}}
+        ]
+    })
 
 
 def add_trees(materials):
@@ -213,7 +223,7 @@ def build():
     crate_count = add_crates(materials)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
     bpy.ops.export_scene.gltf(filepath=GLB_PATH, export_format="GLB", export_apply=True, export_lights=False,
-                              export_cameras=False, export_yup=True)
+                              export_cameras=False, export_yup=True, export_extras=True)
     print(f"sample scene: {crate_count} crates, {len(bpy.data.meshes)} meshes -> {GLB_PATH}")
     render_path = parse_render_path()
     if render_path is not None:

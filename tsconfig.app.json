@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2021",
-    "useDefineForClassFields": true,
+    "useDefineForClassFields": false,
     "lib": ["ES2021", "DOM", "DOM.Iterable"],
     "types": [
       "node",
@@ -29,5 +29,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*", "server/**/*"]
 }
