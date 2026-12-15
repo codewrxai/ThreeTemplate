@@ -14,7 +14,7 @@ import {
 } from "./NetworkSampleConfig";
 import type { NetworkPlayerInput } from "./NetworkSampleConfig";
 
-/** The local Web Game Server (`npm run game-server`). */
+/** The local Discord Game Server (`npm run game-server`). */
 export const NETWORK_SAMPLE_SERVER_URL = "ws://localhost:2567";
 /** Query parameter the local test launcher puts the sign-in session in (development builds only). */
 const DEVELOPMENT_TOKEN_QUERY_PARAMETER = "token";
@@ -32,7 +32,7 @@ const MOVE_BACK_KEY_CODES: readonly string[] = ["KeyS", "ArrowDown"];
 const MOVE_FORWARD_KEY_CODES: readonly string[] = ["KeyW", "ArrowUp"];
 
 /**
- * The networked sample: the default game mode's lit, framed scene, plus a session on the local Web Game Server in
+ * The networked sample: the default game mode's lit, framed scene, plus a session on the local Discord Game Server in
  * which every tab drives a capsule with WASD or the arrow keys. By default the tabs join a Shared session and each
  * spawns its own capsule; with `net=dedicated` they join the server's dedicated session as clients, and the server
  * spawns a capsule for each and moves it from their input. F8 toggles the network stats overlay, and a notice banner

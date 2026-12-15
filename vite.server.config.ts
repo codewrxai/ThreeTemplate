@@ -7,7 +7,7 @@ const SESSION_MODULE_OUT_DIRECTORY = "dist-server";
 
 /**
  * Builds the networked sample's session module (`npm run build:server`) into one self-contained ES module,
- * dist-server/dedicated-session.js, that the Web Game Server imports in plain Node. Every dependency — three.js and
+ * dist-server/dedicated-session.js, that the Discord Game Server imports in plain Node. Every dependency — three.js and
  * @threejs-toolkit/next included — is bundled in (`ssr.noExternal`), so the server needs nothing from this project's
  * node_modules; only Node built-ins stay imports.
  */

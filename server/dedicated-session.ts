@@ -4,7 +4,7 @@ import type { INetworkRunnerCallbacks, NetworkObject, NetworkRunner, PlayerRef }
 import { createNetworkSampleStartArguments, registerNetworkSample, spawnNetworkSamplePlayer } from "../src/three/classes/NetworkSampleConfig";
 
 /*
- * The networked sample's session module: the Web Game Server imports it (built by `npm run build:server` into
+ * The networked sample's session module: the Discord Game Server imports it (built by `npm run build:server` into
  * dist-server/dedicated-session.js) to host the dedicated session `three-template-dedicated` on a headless three.js
  * scene. It shares NetworkSampleConfig with the browser, so the classes, input struct and prefab table match, and it
  * imports no DOM code — no NetworkGameMode, no NetworkStats.

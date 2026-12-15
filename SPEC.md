@@ -48,6 +48,7 @@ organized and depend on each other._
   seconds), and prints per tab one Shared `/play?mode=NetworkGameMode&token=…` URL and one dedicated
   `/play?mode=NetworkGameMode&net=dedicated&token=…` URL (`PLAY_ORIGIN` changes the page origin it allows and prints,
   default `http://localhost:5173`).
+- `src/config/codewrx.ts` holds the codewrx badge settings (`SHOW_CODEWRX_BADGES`, `REMIX_REPOSITORY_URL`); `src/chrome/codewrx-badge.tsx` (with the pure `codewrx-badge-link.ts` and `codewrx-badge.css`) is rendered by `src/app.tsx` after the routes and shows on every page but `/play`. The four badge files are identical in all four starters.
 
 ## Game Systems  _(current-state — replace/merge)_
 _Each system, its responsibility, and its boundaries (what it owns vs. what it
@@ -83,7 +84,7 @@ delegates). One subsection per system._
 ### Networking
 
 - **Owns:** multiplayer, through the library's port of the Babylon Toolkit Networking (Photon Fusion 2.1.1 model)
-  on the Web Game Server.
+  on the Discord Game Server.
   - `NetworkSampleConfig.ts` holds what every peer must agree on: the game id `three-template`, the session names,
     the dedicated scene name `three-sample`, the network input `NetworkPlayerInput` (`moveX`, `moveZ`, registered with
     `NetworkRunner.setDefaultInputDefinition`), `registerNetworkSample()` (classes, input definition; idempotent),
@@ -134,6 +135,7 @@ styling, error handling, testing patterns actually used in this repo._
   included — has an uppercase letter. Name new `public/` files and their references in lowercase.
 - HMR dials `wss://<host>:443` only in a hosted preview (detected from `REPL_ID` / `REPLIT_DEV_DOMAIN`, or forced with
   `VITE_HMR_CLIENT_PORT`); locally it uses Vite's defaults.
+- The codewrx badge lives in `app.tsx`, never in Home: keep it when Home is redesigned, remove it only with `SHOW_CODEWRX_BADGES = false`, and keep the line `export const REMIX_REPOSITORY_URL: string = "…";` in that exact form, because Share writes it before it builds.
 
 ## Decisions  _(append-only log)_
 _Architectural decisions and their rationale — the "why", so future features don't
@@ -169,6 +171,9 @@ relitigate settled choices. Append new entries; supersede rather than delete._
 - **The game server comes from npm (2026-12-11, threejs-dedicated-server F1):** `@codewrx/web-game-server` 1.0.8 is
   published with dedicated session modules, and the devDependency and lockfile name it from the registry. Supersedes
   the locally copied server build of D11.
+- **The game server is the Discord Game Server (2026-12-13, discord-game-server-rename T3):** the devDependency is
+  `@codewrx/discord-game-server` 1.0.12, the same server as `@codewrx/web-game-server` with a new name. An existing
+  `web-game-server-data/` folder stays in use while there is no `discord-game-server-data/`.
 
 ## Dependencies  _(current-state — replace/merge)_
 _Runtime and build dependencies with versions, and why each is here. Nothing new
@@ -180,8 +185,8 @@ lands without an entry._
 - **@threejs-toolkit/next** `^1.0.0` — script components, scene controllers, the message bus and networking
   (from npm; `node ../../ThreeToolkit/scripts/install-local.mjs .` installs the workspace copy over it to try an
   unreleased library change).
-- **@colyseus/sdk** `^0.18.10` — the Web Game Server's client, loaded only by `NetworkGameMode`.
-- **@codewrx/web-game-server** `1.0.8` (dev) — the local game server behind `npm run game-server`, including the
+- **@colyseus/sdk** `^0.18.10` — the Discord Game Server's client, loaded only by `NetworkGameMode`.
+- **@codewrx/discord-game-server** `1.0.12` (dev) — the local game server behind `npm run game-server`, including the
   dedicated session module that hosts the networked sample on a three.js runner.
 
 ---

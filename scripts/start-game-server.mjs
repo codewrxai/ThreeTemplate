@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Development only: starts the unchanged Web Game Server with a local test sign-in, so two browser tabs can join the
+// Development only: starts the unchanged Discord Game Server with a local test sign-in, so two browser tabs can join the
 // networked sample without a real Discord application (create-threejs-toolkit D19). Never use these settings in
 // production: the Discord client id and secret are placeholders and the sessions are issued here, not by Discord.
 //
@@ -14,7 +14,7 @@
 //                the dev server runs elsewhere, e.g. `PLAY_ORIGIN=http://localhost:5174 npm run game-server`.
 import { existsSync } from "node:fs";
 import process from "node:process";
-import { createGameServer } from "@codewrx/web-game-server";
+import { createGameServer } from "@codewrx/discord-game-server";
 
 /** The game the sample joins (NETWORK_SAMPLE_GAME_ID). */
 const GAME_ID = "three-template";
@@ -72,7 +72,7 @@ const MISSING_STATE_EXIT_CODE = 1;
  * @returns {Promise<{ findGameServerState: () => ServerSessionState | null }>} The module.
  */
 async function importServerStateModule() {
-    const packageEntryUrl = import.meta.resolve("@codewrx/web-game-server");
+    const packageEntryUrl = import.meta.resolve("@codewrx/discord-game-server");
     return import(new URL("./GameServerState.js", packageEntryUrl).href);
 }
 

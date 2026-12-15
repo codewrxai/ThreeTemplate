@@ -26,7 +26,7 @@ GLB with any registered game mode.
 | `src/three/classes/Spinner.ts` | A script component authored on the sample scene's FountainOrb in Blender: it spins and bobs |
 | `src/three/classes/NetworkGameMode.ts`, `NetworkPlayer.ts` | The networked sample: a Shared session with one capsule per tab |
 | `src/three/globals.ts` | `GameManager`: `EventBus` (the library's shared bus), `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
-| `scripts/start-game-server.mjs` | `npm run game-server`: the local Web Game Server with a test sign-in |
+| `scripts/start-game-server.mjs` | `npm run game-server`: the local Discord Game Server with a test sign-in |
 | `src/chrome/` | Splash screen, preloader and the React overlay (menus go here) |
 | `content/` | `sample-scene.blend`, its generator `build_sample_scene.py`, and the GLB exports in `content/export/` |
 
@@ -96,7 +96,7 @@ production, host them and set `VITE_SCENE_BASE_URL` (with a trailing slash). Reb
 
 ## Networking
 
-The networked sample runs a Shared session on a local Web Game Server:
+The networked sample runs a Shared session on a local Discord Game Server:
 
 ```bash
 npm run game-server   # starts the server on ws://localhost:2567 and prints two play URLs
