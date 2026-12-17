@@ -4,10 +4,13 @@ import { DefaultPreloader } from './chrome/loading';
 import { ReactRouterNavAdapter } from './routing/adapter';
 import { CodewrxBadge } from './chrome/codewrx-badge';
 import Home from './pages/Home';
+import backendSettings from './config/game-backend.json';
 import './app.css'
 
 // Note: All three.js imports stay inside the PlayRoute lazy load chunk
 const PlayRoute = lazy(() => import('./routing/router'));
+// The sample online menu and the Discord Game Client load only when the project has a Game Backend.
+const SampleOnlineMenu = lazy(() => import('./components/SampleOnlineMenu'));
 
 /**
  * The router's basename. The app must boot under ANY serving prefix: "/" in dev, but "/play/<shareId>/" when a
@@ -34,6 +37,7 @@ function App() {
           } />
         </Routes>
         <CodewrxBadge />
+        {backendSettings.gameId && <Suspense fallback={null}><SampleOnlineMenu /></Suspense>}
       </ReactRouterNavAdapter>
     </BrowserRouter>
   )

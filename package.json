@@ -15,8 +15,9 @@
     "game-server": "npm run build:server && node scripts/start-game-server.mjs"
   },
   "dependencies": {
+    "@codewrx/discord-game-client": "3.0.0",
     "@colyseus/sdk": "^0.18.10",
-    "@threejs-toolkit/next": "^1.1.0",
+    "@threejs-toolkit/next": "3.0.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.15.0",
@@ -31,8 +32,8 @@
     "@tybys/wasm-util": "0.10.4"
   },
   "devDependencies": {
-    "@codewrx/discord-game-server": "1.0.14",
-    "@codewrx/kie-image-mcp": "^1.0.14",
+    "@codewrx/discord-game-server": "3.0.0",
+    "@codewrx/kie-image-mcp": "3.0.0",
     "@eslint/js": "^10.0.1",
     "@rolldown/binding-wasm32-wasi": "1.2.11",
     "@types/node": "^24.12.2",

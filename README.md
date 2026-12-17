@@ -26,7 +26,7 @@ GLB with any registered game mode.
 | `src/three/classes/Spinner.ts` | A script component authored on the sample scene's FountainOrb in Blender: it spins and bobs |
 | `src/three/classes/NetworkGameMode.ts`, `NetworkPlayer.ts` | The networked sample: a Shared session with one capsule per tab |
 | `src/three/globals.ts` | `GameManager`: `EventBus` (the library's shared bus), `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
-| `scripts/start-game-server.mjs` | `npm run game-server`: the local Discord Game Server with a test sign-in |
+| `scripts/start-game-server.mjs` | `npm run game-server`: the local Discord Game Server with local test sessions |
 | `src/chrome/` | Splash screen, preloader and the React overlay (menus go here) |
 | `content/` | `sample-scene.blend`, its generator `build_sample_scene.py`, and the GLB exports in `content/export/` |
 
@@ -106,6 +106,24 @@ npm run dev           # in a second terminal
 Open the two printed `/play?mode=NetworkGameMode&token=…` URLs in two tabs and move with WASD or the arrow keys: each
 tab sees the other tab's capsule. F8 shows the network stats overlay. If the dev server runs on another port, start
 the server with `PLAY_ORIGIN=http://localhost:<port> npm run game-server`.
+
+### CODEWRX_API_KEY
+
+`npm run game-server` needs `@codewrx/discord-game-server` 3.0.0 or later. Its two tabs sign in with local test
+sessions: the server signs their tokens with a key it makes at start and keeps in memory, so they play with no Discord
+application, codewrx key or Game Backend. The server refuses these settings under `NODE_ENV=production`.
+
+A key is needed only to also admit real players signed in through your Game Backend. Make one in the codewrx App
+Builder (**Settings ▸ API Keys**) and pass it from the shell:
+
+```bash
+CODEWRX_API_KEY=cwx_… npm run game-server
+```
+
+`CODEWRX_API_KEY` is a server variable, read only by the Node script `scripts/start-game-server.mjs`. It is a secret:
+never make it a `VITE_` variable, never put it in `src/`, and never commit it.
+The page never sees it. Set `CODEWRX_APP_URL` as well to check the key with another App Builder than
+`https://codewrx.ai`, such as a local one.
 
 ## Trying an unreleased toolkit build
 

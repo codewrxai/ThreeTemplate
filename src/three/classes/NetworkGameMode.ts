@@ -13,8 +13,11 @@ import {
     spawnNetworkSamplePlayer,
 } from "./NetworkSampleConfig";
 import type { NetworkPlayerInput } from "./NetworkSampleConfig";
+import type { GameServerConnection, MultiplayerPart } from "@codewrx/discord-game-client/multiplayer";
+import type { GameClientResult } from "@codewrx/discord-game-client";
+import backendSettings from "../../config/game-backend.json";
 
-/** The local Discord Game Server (`npm run game-server`). */
+/** The local Discord Game Server (`npm run game-server`), joined while the project has no Game Backend. */
 export const NETWORK_SAMPLE_SERVER_URL = "ws://localhost:2567";
 /** Query parameter the local test launcher puts the sign-in session in (development builds only). */
 const DEVELOPMENT_TOKEN_QUERY_PARAMETER = "token";
@@ -37,10 +40,14 @@ const MOVE_FORWARD_KEY_CODES: readonly string[] = ["KeyW", "ArrowUp"];
  * spawns its own capsule; with `net=dedicated` they join the server's dedicated session as clients, and the server
  * spawns a capsule for each and moves it from their input. F8 toggles the network stats overlay, and a notice banner
  * reports a lost connection. Open it with `/play?mode=NetworkGameMode` (or `…&net=dedicated`) after `npm run game-server`.
+ * When the project has a Game Backend (`src/config/gameClient.ts`), the server address, the game ID and the player's
+ * token come from the Discord Game Client's multiplayer hand-over instead of the local server and the address bar.
  */
 export class NetworkGameMode extends DefaultGameMode {
     /** The runner of the session; null before `createScene` connects and after `destroy`. */
     private runner: NetworkRunner | null = null;
+    /** The Discord Game Client's multiplayer part; null while the project has no Game Backend (then the local server is joined). */
+    private gameClientMultiplayer: MultiplayerPart | null = null;
     /** True once `destroy` began (or the page is going away), so the shutdown it causes reports nothing. */
     private isShuttingDown: boolean = false;
     /** Key codes held right now on this page; sent as this player's input every tick. */
@@ -92,13 +99,19 @@ export class NetworkGameMode extends DefaultGameMode {
             onDisconnectedFromServer: (_runner: NetworkRunner, reason: NetDisconnectReason) => this.reportDisconnect("Disconnected from the game server (" + NetDisconnectReason[reason] + ")."),
         });
         const isDedicated: boolean = readNetworkTopology() === DEDICATED_TOPOLOGY_VALUE;
-        const result: StartGameResult = await runner.startGame(createJoinArguments(isDedicated));
+        const sessionName: string = isDedicated ? NETWORK_SAMPLE_DEDICATED_SESSION : NETWORK_SAMPLE_SHARED_SESSION;
+        this.gameClientMultiplayer = await loadGameClientMultiplayer();
+        const connection: GameServerConnection | null = await this.readGameClientConnection();
+        if (this.isShuttingDown) return;
+        if (this.gameClientMultiplayer !== null && connection === null) return;
+        const result: StartGameResult = await runner.startGame(createJoinArguments(isDedicated, connection));
         if (this.isShuttingDown) return;
         if (!result.ok) {
             const sessionKind: string = isDedicated ? "dedicated" : "Shared";
             this.reportDisconnect("Could not join the " + sessionKind + " session: " + ShutdownReason[result.shutdownReason] + " " + (result.errorMessage ?? ""));
             return;
         }
+        this.gameClientMultiplayer?.setCurrentSession(sessionName);
         this.listenToKeyboard(runner);
         if (!isDedicated) spawnNetworkSamplePlayer(runner, runner.localPlayer);
         // Show then toggle, so the overlay exists (and owns the F8 listener) but starts hidden (D22).
@@ -130,13 +143,30 @@ export class NetworkGameMode extends DefaultGameMode {
         this.heldKeys.clear();
     }
 
-    /** Removes the stats overlay and the keyboard listeners and shuts the runner down (a clean leave), without reporting a disconnect. */
+    /**
+     * Removes the stats overlay and the keyboard listeners and shuts the runner down (a clean leave), without reporting
+     * a disconnect. Tells the Discord Game Client the player is in no room, so its next `checkJoin` allows another.
+     */
     private leaveSession(): void {
         this.isShuttingDown = true;
         this.stopListeningToKeyboard();
         NetworkStats.hide();
         void this.runner?.shutdown();
         this.runner = null;
+        this.gameClientMultiplayer?.setCurrentSession(null);
+    }
+
+    /**
+     * Asks the Discord Game Client for the game server's address, the game ID and the player's token. A refusal (signed out, or
+     * no game server set up) is shown on the notice banner.
+     * @returns The connection; null when the project has no Game Backend, or when the client refused (already shown).
+     */
+    private async readGameClientConnection(): Promise<GameServerConnection | null> {
+        if (this.gameClientMultiplayer === null) return null;
+        const answer: GameClientResult<GameServerConnection> = await this.gameClientMultiplayer.connection();
+        if (answer.status === "ok") return answer.value;
+        this.reportDisconnect("Could not join the session: " + answer.message);
+        return null;
     }
 
     /**
@@ -181,14 +211,17 @@ export class NetworkGameMode extends DefaultGameMode {
  * Builds the `startGame` arguments of this tab's join: the shared sample fields plus the server URL and sign-in, and
  * either the Shared session or the dedicated one as a Client that names the dedicated scene to host it on demand.
  * @param isDedicated True to join the dedicated server's session.
+ * @param connection The Discord Game Client's hand-over (server address, game ID, player token), or null to join the local
+ *     server with the development token from the address bar.
  * @returns The start arguments.
  */
-function createJoinArguments(isDedicated: boolean): StartGameArgs {
+function createJoinArguments(isDedicated: boolean, connection: GameServerConnection | null): StartGameArgs {
     const sampleArguments: Partial<StartGameArgs> = createNetworkSampleStartArguments();
     const sharedFields: Partial<StartGameArgs> = {
         ...sampleArguments,
-        authToken: readDevelopmentAuthToken() ?? undefined,
-        config: { ...sampleArguments.config, serverUrl: NETWORK_SAMPLE_SERVER_URL },
+        gameId: connection?.gameId ?? sampleArguments.gameId,
+        authToken: connection?.authToken ?? readDevelopmentAuthToken() ?? undefined,
+        config: { ...sampleArguments.config, serverUrl: connection?.serverUrl ?? NETWORK_SAMPLE_SERVER_URL },
     };
     if (!isDedicated) return { ...sharedFields, gameMode: GameMode.Shared, sessionName: NETWORK_SAMPLE_SHARED_SESSION };
     return {
@@ -197,6 +230,20 @@ function createJoinArguments(isDedicated: boolean): StartGameArgs {
         sessionName: NETWORK_SAMPLE_DEDICATED_SESSION,
         sessionProperties: { [NETWORK_DEDICATED_SCENE_PROPERTY]: NETWORK_SAMPLE_DEDICATED_SCENE },
     };
+}
+
+/**
+ * Loads the Discord Game Client's multiplayer part, only when the project has a Game Backend (`src/config/game-backend.json`
+ * has a game ID), so a game without one never downloads the client.
+ * @returns The part of the game's one client, or null without a Game Backend.
+ */
+async function loadGameClientMultiplayer(): Promise<MultiplayerPart | null> {
+    if (!backendSettings.gameId) return null;
+    const [{ gameClient }, { multiplayer }] = await Promise.all([
+        import("../../config/gameClient"),
+        import("@codewrx/discord-game-client/multiplayer"),
+    ]);
+    return gameClient === null ? null : multiplayer(gameClient);
 }
 
 /**

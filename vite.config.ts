@@ -130,6 +130,9 @@ export default defineConfig(({ mode }) => ({
             // engineChunkGuardPlugin fails the build if any page-load chunk reaches the three chunk.
             { name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: "three", test: /[\\/]node_modules[\\/](three|@threejs-toolkit[\\/]next)[\\/]/ },
+            // The Discord Game Client and supabase-js load only with the sample online menu (a project with a Game Backend), so they
+            // get their own lazy chunk instead of riding in the vendor chunk every page loads.
+            { name: "game-client", test: /[\\/](@supabase|GameClient|@codewrx[\\/]game-client)[\\/]/ },
             { name: "vendor", test: /node_modules/ },
           ],
         },
