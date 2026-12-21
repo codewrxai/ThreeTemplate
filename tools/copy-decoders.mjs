@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The template's root folder (this script lives in `scripts/`). */
+/** The template's root folder (this script lives in `tools/`). */
 const PROJECT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Where the decoders are served from: `scripts/draco/` and `scripts/basis/` under the site root. */

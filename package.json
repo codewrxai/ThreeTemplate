@@ -7,17 +7,17 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:dev": "vite build --mode development",
-    "build:server": "vite build --config vite.server.config.ts",
+    "build:server": "vite build --config server/vite.server.config.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "start-server": "npm run build && npm run preview",
-    "postinstall": "node scripts/copy-decoders.mjs",
-    "game-server": "npm run build:server && node scripts/start-game-server.mjs"
+    "postinstall": "node tools/copy-decoders.mjs",
+    "game-server": "npm run build:server && node server/start-game-server.mjs"
   },
   "dependencies": {
-    "@codewrx/discord-game-client": "3.0.0",
+    "@codewrx/discord-game-client": "3.1.1",
     "@colyseus/sdk": "^0.18.10",
-    "@threejs-toolkit/next": "3.0.0",
+    "@threejs-toolkit/next": "3.1.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.15.0",
@@ -32,8 +32,8 @@
     "@tybys/wasm-util": "0.10.4"
   },
   "devDependencies": {
-    "@codewrx/discord-game-server": "3.0.0",
-    "@codewrx/kie-image-mcp": "3.0.0",
+    "@codewrx/discord-game-server": "3.1.1",
+    "@codewrx/kie-image-mcp": "3.1.1",
     "@eslint/js": "^10.0.1",
     "@rolldown/binding-wasm32-wasi": "1.2.11",
     "@types/node": "^24.12.2",

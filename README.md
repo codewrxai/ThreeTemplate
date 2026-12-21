@@ -26,7 +26,9 @@ GLB with any registered game mode.
 | `src/three/classes/Spinner.ts` | A script component authored on the sample scene's FountainOrb in Blender: it spins and bobs |
 | `src/three/classes/NetworkGameMode.ts`, `NetworkPlayer.ts` | The networked sample: a Shared session with one capsule per tab |
 | `src/three/globals.ts` | `GameManager`: `EventBus` (the library's shared bus), `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
-| `scripts/start-game-server.mjs` | `npm run game-server`: the local Discord Game Server with local test sessions |
+| `server/` | **Everything the game server runs**, in one folder (the rows below); add server-side code here, never in `tools/` |
+| `server/start-game-server.mjs` | `npm run game-server`: the local Discord Game Server with local test sessions and the on-demand `three-sample` dedicated scene |
+| `server/dedicated-session.ts`, `server/vite.server.config.ts` | The dedicated server's session module and its Node build (`npm run build:server` → `dist-server/dedicated-session.js`) |
 | `src/chrome/` | Splash screen, preloader and the React overlay (menus go here) |
 | `content/` | `sample-scene.blend`, its generator `build_sample_scene.py`, and the GLB exports in `content/export/` |
 
@@ -120,7 +122,7 @@ Builder (**Settings ▸ API Keys**) and pass it from the shell:
 CODEWRX_API_KEY=cwx_… npm run game-server
 ```
 
-`CODEWRX_API_KEY` is a server variable, read only by the Node script `scripts/start-game-server.mjs`. It is a secret:
+`CODEWRX_API_KEY` is a server variable, read only by the Node script `server/start-game-server.mjs`. It is a secret:
 never make it a `VITE_` variable, never put it in `src/`, and never commit it.
 The page never sees it. Set `CODEWRX_APP_URL` as well to check the key with another App Builder than
 `https://codewrx.ai`, such as a local one.

@@ -36,13 +36,14 @@ organized and depend on each other._
 - `content/` holds the game content: `sample-scene.blend`, its generator `build_sample_scene.py` and the exports in
   `content/export/`. `vite-scene-content.ts` serves `content/export/` at `/scenes/` in development and preview; a
   production build points `VITE_SCENE_BASE_URL` at the hosted copy. Nothing is copied into `public/` or `src/`.
-- `scripts/copy-decoders.mjs` (run on `postinstall`) copies the Draco and Basis (KTX2) decoders from the installed
+- `tools/copy-decoders.mjs` (run on `postinstall`) copies the Draco and Basis (KTX2) decoders from the installed
   `three` package into `public/scripts/draco/` and `public/scripts/basis/`; `vite-three-decoders.ts` points three's
   default decoder URLs at those copies so each decoder ships once.
-- `server/dedicated-session.ts` is the networked sample's dedicated-server session module. `npm run build:server`
-  (`vite.server.config.ts`, an SSR build with `ssr.noExternal: true`) bundles it into one self-contained
+- `server/` holds everything the game server runs: the launcher `start-game-server.mjs`, the session module and its
+  Node build config. `server/dedicated-session.ts` is the networked sample's dedicated-server session module.
+  `npm run build:server` (`server/vite.server.config.ts`, an SSR build with `ssr.noExternal: true`) bundles it into one self-contained
   `dist-server/dedicated-session.js` (git-ignored).
-- `scripts/start-game-server.mjs` (`npm run game-server`, which runs `npm run build:server` first) starts the Web Game
+- `server/start-game-server.mjs` (`npm run game-server`, which runs `npm run build:server` first) starts the Web Game
   Server for local development with a test sign-in and the on-demand dedicated scene `three-sample`
   (`content/export/sample-scene.glb`, `sessionModule: "dist-server/dedicated-session.js"`, 8 players, 60 idle
   seconds), and prints per tab one Shared `/play?mode=NetworkGameMode&token=…` URL and one dedicated

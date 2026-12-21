@@ -31,9 +31,9 @@ import "./three.css";
 const DEFAULT_GAME_MODE = "DefaultGameMode";
 /** The name of the object the game mode lives on, as on the BabylonJS platform. */
 const GAME_MODE_NODE_NAME = "GameMode";
-/** Draco mesh decoder folder, copied from the installed three package by scripts/copy-decoders.mjs. */
+/** Draco mesh decoder folder, copied from the installed three package by tools/copy-decoders.mjs. */
 const DRACO_DECODER_PATH = "scripts/draco/";
-/** KTX2 (Basis Universal) transcoder folder, copied from the installed three package by scripts/copy-decoders.mjs. */
+/** KTX2 (Basis Universal) transcoder folder, copied from the installed three package by tools/copy-decoders.mjs. */
 const KTX2_TRANSCODER_PATH = "scripts/basis/";
 /** Percent shown on the splash for the whole scene download; the last steps (game mode start-up) take it to 100. */
 const DOWNLOAD_PERCENT_SHARE = 95;

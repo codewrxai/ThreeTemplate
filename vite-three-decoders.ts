@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 /**
  * three.js r18x loaders name their default decoder files with `new URL("../libs/…", import.meta.url)`, so the bundler
  * copies every Draco and Basis decoder into the build a second time (about 1.9 MB) beside the copies this template
- * serves from `public/scripts/` (scripts/copy-decoders.mjs). This plugin points those defaults at the served copies,
+ * serves from `public/scripts/` (tools/copy-decoders.mjs). This plugin points those defaults at the served copies,
  * so each decoder ships once and every loader, ours or a game's, uses the same files.
  */
 
