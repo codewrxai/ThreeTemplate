@@ -15,7 +15,7 @@ _Top-level structure, entry points, how the app is built and run. How modules ar
 organized and depend on each other._
 
 - ThreeTemplate is the **three.js game platform** of the multi-platform starters (BabylonJS is the default game
-  platform; three.js, Unreal Engine WASM and Unity WebGL are the others). It is a copy of AppTemplate whose only real
+  platform; three.js, Phaser, Unity WebGL, Unreal Engine WASM and Generic Engine are the others). It is a copy of AppTemplate whose only real
   difference is what renders on the `/play` route.
 - `src/main.tsx` → `src/app.tsx` (router; Home eager, `/play` lazy in the `three` chunk). `src/three/` holds the
   three.js host:
@@ -42,13 +42,16 @@ organized and depend on each other._
 - `server/` holds everything the game server runs: the launcher `start-game-server.mjs`, the session module and its
   Node build config. `server/dedicated-session.ts` is the networked sample's dedicated-server session module.
   `npm run build:server` (`server/vite.server.config.ts`, an SSR build with `ssr.noExternal: true`) bundles it into one self-contained
-  `dist-server/dedicated-session.js` (git-ignored).
-- `server/start-game-server.mjs` (`npm run game-server`, which runs `npm run build:server` first) starts the Web Game
-  Server for local development with a test sign-in and the on-demand dedicated scene `three-sample`
+  `dist-server/dedicated-session.js` (git-ignored). The launcher is shared with AppTemplate and PhaserTemplate,
+  identical outside its template settings block (`GAME_ID`, `DEDICATED_SCENE`, `REQUIRED_DEDICATED_FILE`; D1 of plan
+  `starter-game-server-setup`).
+- `server/start-game-server.mjs` (`npm run game-server`, which runs `npm run build:server` first) starts the Discord
+  Game Server for local development with a test sign-in and the on-demand dedicated scene `three-sample`
   (`content/export/sample-scene.glb`, `sessionModule: "dist-server/dedicated-session.js"`, 8 players, 60 idle
   seconds), and prints per tab one Shared `/play?mode=NetworkGameMode&token=…` URL and one dedicated
   `/play?mode=NetworkGameMode&net=dedicated&token=…` URL (`PLAY_ORIGIN` changes the page origin it allows and prints,
-  default `http://localhost:5173`).
+  default `http://localhost:5173`). It warns at start when `dist-server/dedicated-session.js` is missing (run
+  `npm run build:server`).
 - `src/config/codewrx.ts` holds the codewrx badge settings (`SHOW_CODEWRX_BADGES`, `REMIX_REPOSITORY_URL`); `src/chrome/codewrx-badge.tsx` (with the pure `codewrx-badge-link.ts` and `codewrx-badge.css`) is rendered by `src/app.tsx` after the routes and shows on every page but `/play`. The four badge files are identical in all four starters.
 
 ## Game Systems  _(current-state — replace/merge)_
@@ -175,6 +178,11 @@ relitigate settled choices. Append new entries; supersede rather than delete._
 - **The game server is the Discord Game Server (2026-12-13, discord-game-server-rename T3):** the devDependency is
   `@codewrx/discord-game-server` 1.0.12, the same server as `@codewrx/web-game-server` with a new name. An existing
   `web-game-server-data/` folder stays in use while there is no `discord-game-server-data/`.
+- **Shared launcher (2026-12-20):** the launcher's template-specific values moved into one marked settings block, so
+  `server/start-game-server.mjs` is the same file in AppTemplate, PhaserTemplate and ThreeTemplate outside it, and
+  it warns at start when the file a dedicated join needs is missing (plan `starter-game-server-setup` D1, D2). Only
+  the three toolkit starters carry `@codewrx/discord-game-server`, now at 3.1.1 (superseding the version named in the
+  2026-12-13 entry); Unity, Unreal and Generic use their engine's own networking.
 
 ## Dependencies  _(current-state — replace/merge)_
 _Runtime and build dependencies with versions, and why each is here. Nothing new
@@ -183,11 +191,13 @@ lands without an entry._
 - **three** `^0.187.0` — the engine (renderer, glTF loader, decoders, orbit controls).
 - **@types/three** `^0.187.0` — its type declarations.
 - **react**, **react-dom**, **react-router-dom** — the app shell and routing.
-- **@threejs-toolkit/next** `^1.0.0` — script components, scene controllers, the message bus and networking
+- **@threejs-toolkit/next** `3.1.1` — script components, scene controllers, the message bus and networking
   (from npm; `node ../../ThreeToolkit/scripts/install-local.mjs .` installs the workspace copy over it to try an
   unreleased library change).
 - **@colyseus/sdk** `^0.18.10` — the Discord Game Server's client, loaded only by `NetworkGameMode`.
-- **@codewrx/discord-game-server** `1.0.12` (dev) — the local game server behind `npm run game-server`, including the
+- **@codewrx/discord-game-client** `3.1.1` — the Discord Game Client behind the sample online menu (loaded only with a
+  Game Backend).
+- **@codewrx/discord-game-server** `3.1.1` (dev) — the local game server behind `npm run game-server`, including the
   dedicated session module that hosts the networked sample on a three.js runner.
 
 ---
