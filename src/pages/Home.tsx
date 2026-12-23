@@ -1,25 +1,17 @@
-import { platformLogo } from '../chrome/loading';
+import { platformLogo, PLATFORM_NAME } from '../chrome/loading';
 import { useUnifiedNavigation } from '../three/system/platform';
+import { underConstructionUrl } from '../config/underConstruction';
 import './Home.css'
 
-/**
- * Where the sample scene is served: `/scenes/` in development (vite-scene-content.ts serves `content/export/` there),
- * or the hosted copy named by `VITE_SCENE_BASE_URL` (with a trailing slash) in production.
- */
-const SCENE_BASE_URL: string = import.meta.env.VITE_SCENE_BASE_URL || '/scenes/';
-
-/** The sample scene exported from `content/sample-scene.blend`. */
-const SAMPLE_SCENE_URL: string = `${SCENE_BASE_URL}sample-scene.glb`;
-
-/** The landing page: the platform logo and a link that opens the sample scene on `/play`. */
 function Home() {
+
   const { navigate } = useUnifiedNavigation();
 
-  /** Opens the sample scene with the default game mode. */
-  const handleSampleScene = (): void => {
+  /** Opens the starter scene with its game mode. */
+  const handleButtonClick = (): void => {
     navigate('/play', {
-      gameMode: 'DefaultGameMode',
-      sceneUrl: SAMPLE_SCENE_URL,
+      gameMode: 'UnderConstruction',
+      sceneUrl: underConstructionUrl('underconstruction.glb'),
     });
   };
 
@@ -27,14 +19,12 @@ function Home() {
     <div id="splash">
       <main className="splash-center">
         <a href="https://threejs.org" target="_blank" rel="noreferrer">
-          <img src={platformLogo} className="splash-logo" alt="three.js logo" />
+          <img src={platformLogo} className="splash-logo" alt={`${PLATFORM_NAME} logo`} />
         </a>
       </main>
-      <section className="splash-demo" aria-label="Sample scene">
-        <button type="button" className="splash-demo-button" onClick={handleSampleScene}>
-          Play the sample scene
-        </button>
-      </section>
+      <footer className="splash-footer">
+        <small><a href="" onClick={(e) => { e.preventDefault(); handleButtonClick(); }} >Under Construction</a></small>
+      </footer>
     </div>
   )
 }

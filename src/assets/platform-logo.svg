@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 208" width="180" height="208">
+  <title>ThreeJS starter</title>
+  <polygon points="90,0 180,52 180,156 90,208 0,156 0,52" fill="#1f8f79"/>
+  <polygon points="90,0 180,52 90,104 0,52" fill="#5fd9b9"/>
+  <polygon points="90,104 180,52 180,156 90,208" fill="#27a089"/>
+  <polygon points="90,34 120.5,90 59.5,90" fill="#ffffff"/>
+  <polygon points="59.5,90 90,146 29,146" fill="#d5d2c9"/>
+  <polygon points="120.5,90 151,146 90,146" fill="#dfddd7"/>
+  <polygon points="59.5,90 120.5,90 90,146" fill="#14695a"/>
+</svg>

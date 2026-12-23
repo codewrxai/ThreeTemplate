@@ -21,6 +21,7 @@ import type { SceneHost, ScriptComponent, ScriptComponentClass } from "@threejs-
 import { BridgeMessage } from "@threejs-toolkit/next/messaging";
 // Registers the template's classes by name. Add an import here for each game mode or script component you write.
 import "../classes/DefaultGameMode";
+import "../classes/UnderConstruction";
 import "../classes/Spinner";
 import "../classes/NetworkPlayer";
 import "../classes/NetworkGameMode";

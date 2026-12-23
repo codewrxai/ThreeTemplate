@@ -184,6 +184,22 @@ relitigate settled choices. Append new entries; supersede rather than delete._
   the three toolkit starters carry `@codewrx/discord-game-server`, now at 3.1.1 (superseding the version named in the
   2026-12-13 entry); Unity, Unreal and Generic use their engine's own networking.
 
+- **Under Construction Home and shared loading screens (2026-12-22):** the six codewrx starters share one landing page and
+  one set of loading screens; only the logo and the starter scene differ.
+  - Home (`src/pages/Home.tsx`, `Home.css`) is the same page in all six: the centered platform logo and an "Under
+    Construction" link at the bottom that opens the starter scene. Its click handler is
+    the recipe for starting a game (`navigate('/play', …)`), written for this platform. Nothing else is on the page. A game
+    replaces it.
+  - `src/chrome/splash.css` is byte-identical in all six and styles both the preloader and the splash. Both draw
+    `src/assets/platform-logo.svg` with the `.splash-logo-image` rule (180 × 208 artwork, 150 px wide, centered), so the logo does not
+    move when the splash takes over. Change the logo's size or place only in that rule.
+  - `index.html` links `splash.css` and marks the /play page (`play-route`), so the page has the splash background before
+    React draws. The splash background is `--splash-background`; the viewer's CSS repeats its color.
+  - The overlay is below the splash (z-index 1002 and 9999).
+  - The starter scene is `public/samples/under-construction/`: one GLB (`underconstruction.glb`), made from the Unity scene by `content/prepare_under_construction.py` and `content/under-construction.blend`.
+    `src/config/underConstruction.ts` (the same file in all six) builds its URLs. `VITE_UNDER_CONSTRUCTION_URL`, the address of
+    a copy of that folder, replaces the local folder. README.md lists the headers such a host must send.
+
 ## Dependencies  _(current-state — replace/merge)_
 _Runtime and build dependencies with versions, and why each is here. Nothing new
 lands without an entry._
@@ -191,13 +207,13 @@ lands without an entry._
 - **three** `^0.187.0` — the engine (renderer, glTF loader, decoders, orbit controls).
 - **@types/three** `^0.187.0` — its type declarations.
 - **react**, **react-dom**, **react-router-dom** — the app shell and routing.
-- **@threejs-toolkit/next** `3.1.1` — script components, scene controllers, the message bus and networking
+- **@threejs-toolkit/next** `3.3.0` — script components, scene controllers, the message bus and networking
   (from npm; `node ../../ThreeToolkit/scripts/install-local.mjs .` installs the workspace copy over it to try an
   unreleased library change).
 - **@colyseus/sdk** `^0.18.10` — the Discord Game Server's client, loaded only by `NetworkGameMode`.
-- **@codewrx/discord-game-client** `3.1.1` — the Discord Game Client behind the sample online menu (loaded only with a
+- **@codewrx/discord-game-client** `3.3.0` — the Discord Game Client behind the sample online menu (loaded only with a
   Game Backend).
-- **@codewrx/discord-game-server** `3.1.1` (dev) — the local game server behind `npm run game-server`, including the
+- **@codewrx/discord-game-server** `3.3.0` (dev) — the local game server behind `npm run game-server`, including the
   dedicated session module that hosts the networked sample on a three.js runner.
 
 ---
