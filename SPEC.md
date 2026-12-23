@@ -149,7 +149,7 @@ relitigate settled choices. Append new entries; supersede rather than delete._
 - **three.js game platform (2026-12-09):** created from AppTemplate. `src/babylon/`, the content installer (tied to
   the Babylon Toolkit runtime and its service worker) and the Babylon decoders in `public/scripts` were removed. The
   renderer is three's `WebGPURenderer`, which falls back to its WebGL 2 backend by itself, so one renderer class
-  covers both. Scenes are GLBs exported from Blender and served from `content/export/`, never copied.
+  covers both. Scenes are GLBs exported from Blender and served from `content/export/` by default; a game may keep them in `public/`.
 - **Script components and the toolkit library (2026-12-11):**
   - The template's own game-mode base class, its name registry and `src/messaging/` were removed. Game modes are
     `SceneController`s, and gameplay is script components from `@threejs-toolkit/next`, the Babylon Toolkit
