@@ -13,7 +13,7 @@ npm run build      # type-check and build into dist/
 npm run lint
 ```
 
-Open the home page and choose **Under Construction**. In development, `/play?scene=<url>&mode=<GameMode>` loads any
+Open the home page and choose **PLAY**. In development, `/play?scene=<url>&mode=<GameMode>` loads any
 GLB with any registered game mode.
 
 ## How it fits together
@@ -23,7 +23,7 @@ GLB with any registered game mode.
 | `src/three/system/viewer.tsx` | `BaseThreeViewer`: canvas, `WebGPURenderer` (WebGL 2 fallback), resize, render loop, teardown |
 | `src/three/system/three.tsx` | `ThreeSceneViewer`: reads the navigation state, loads the GLB behind the splash, attaches its authored components, starts the game mode |
 | `src/three/classes/DefaultGameMode.ts` | A `SceneController`: lights and frames the scene with an orbit camera; answers `demo:ping` |
-| `src/three/classes/UnderConstruction.ts` | The starter scene's game mode: its sky, lights, shadows and camera; answers `demo:ping` |
+| `src/three/classes/UnderConstruction.ts` | The starter scene's game mode: its sky, lights, shadows, camera and drifting dust; stops on `game:pause`, answers `demo:ping` |
 | `src/three/classes/Spinner.ts` | A script component authored on the sample scene's FountainOrb in Blender: it spins and bobs |
 | `src/three/classes/NetworkGameMode.ts`, `NetworkPlayer.ts` | The networked sample: a Shared session with one capsule per tab |
 | `src/three/globals.ts` | `GameManager`: `EventBus` (the library's shared bus), `GlobalState`, `NavigateTo`, `PostProgressStatus`, `DebugState` (development) |
@@ -100,7 +100,7 @@ production, host them and set `VITE_SCENE_BASE_URL` (with a trailing slash). Reb
 
 ## The starter scene
 
-Home's **Under Construction** link opens the starter scene in `public/samples/under-construction/`: one GLB (`underconstruction.glb`), made from the Unity scene by `content/prepare_under_construction.py` and `content/under-construction.blend`.
+Home's **PLAY** button opens the starter scene in `public/samples/under-construction/`: one GLB (`underconstruction.glb`), made from the Unity scene by `content/prepare_under_construction.py` and `content/under-construction.blend`.
 
 To load it from somewhere else, such as an S3 bucket, copy that folder there and set its address in `.env` (see
 `.env.example`), then restart the dev server or build again:

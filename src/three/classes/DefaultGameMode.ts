@@ -7,6 +7,8 @@ import type { MessageData, MessageEnvelope } from "@threejs-toolkit/next/messagi
 
 /** The request the overlay's ping button sends; the default game mode answers it with `{ pong: true }`. */
 export const DEMO_PING_MESSAGE = "demo:ping";
+/** Posted by the overlay to pause or resume the game. Data: `{ paused: boolean }`. */
+export const GAME_PAUSE_MESSAGE = "game:pause";
 
 /** The colour behind the scene: a dusk sky. */
 const SKY_COLOR = 0x8fa6c2;

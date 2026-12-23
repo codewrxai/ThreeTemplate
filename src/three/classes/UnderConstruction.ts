@@ -1,12 +1,14 @@
 import {
-    ACESFilmicToneMapping, Color, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FloatType, FogExp2, LinearFilter,
-    Mesh, Object3D, PCFShadowMap, PerspectiveCamera, RGBAFormat, Scene, SpotLight, SRGBColorSpace, Vector3,
+    ACESFilmicToneMapping, AdditiveBlending, Color, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FloatType, FogExp2,
+    LinearFilter, Mesh, Object3D, PCFShadowMap, PerspectiveCamera, RGBAFormat, Scene, SpotLight, Sprite, SRGBColorSpace, Vector3,
 } from "three";
+import { SpriteNodeMaterial } from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
+import { float, fract, hash, instanceIndex, min, mix, oneMinus, saturate, uniform, uv, vec2, vec3 } from "three/tsl";
 import { SceneController, SceneManager } from "@threejs-toolkit/next/scenemanager";
 import type { ScriptComponentProperties } from "@threejs-toolkit/next/scenemanager";
 import type { MessageData, MessageEnvelope } from "@threejs-toolkit/next/messaging";
-import { DEMO_PING_MESSAGE } from "./DefaultGameMode";
+import { DEMO_PING_MESSAGE, GAME_PAUSE_MESSAGE } from "./DefaultGameMode";
 
 /** The camera of the building site: where it stands (meters), where it looks, and its vertical field of view (degrees). */
 const CAMERA_POSITION = new Vector3(-2.32, 1.203, 2.378);
@@ -71,16 +73,53 @@ const SKY_IMAGE_HEIGHT = 512;
 /** RGBA: values per pixel. */
 const CHANNELS_PER_PIXEL = 4;
 
+/** The dust: how many motes drift in the sunlit air, and where that air is (its centre and size, in meters). */
+const DUST_COUNT = 60;
+const DUST_AIR_CENTER = new Vector3(-1.4, 1.1, -0.2);
+const DUST_AIR_SIZE = new Vector3(3.6, 1.7, 2.8);
+/** A mote's smallest and largest size, in meters. */
+const DUST_SIZE_MINIMUM = 0.008;
+const DUST_SIZE_MAXIMUM = 0.022;
+/** A mote's shortest and longest life, in seconds: it fades in, drifts and fades out, then starts again. */
+const DUST_LIFETIME_MINIMUM = 9;
+const DUST_LIFETIME_MAXIMUM = 15;
+/** The slowest and fastest drift along each axis, in meters per second: up, with a little sideways wander. */
+const DUST_DRIFT_MINIMUM = new Vector3(-0.015, 0.01, -0.01);
+const DUST_DRIFT_MAXIMUM = new Vector3(0.02, 0.035, 0.01);
+/** The dust's colour (linear light, brighter than white so it glints) and its opacity at the middle of its life. */
+const DUST_COLOR = new Vector3(3, 2.8, 2.4);
+const DUST_PEAK_OPACITY = 0.75;
+/** A mote is fully visible for the middle third of its life. */
+const DUST_FADES_PER_LIFE = 3;
+/** The visitor's "reduce motion" setting, and the share of its speed the dust keeps then. */
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+const DUST_REDUCED_MOTION_SPEED_FACTOR = 0.35;
+
+/** The data of the overlay's `game:pause` message. */
+type PauseRequest = { paused?: boolean };
+
 /**
  * The starter scene: a half-finished building site with an "Under Construction" sign, the stand-in a project replaces
  * with its own game. It lights `underconstruction.glb` with a low sun, the sky and a work light, holds the camera still,
- * and answers the overlay's `demo:ping`.
+ * lets dust drift through the sunlight, stops it on the overlay's `game:pause` and answers its `demo:ping`.
  */
 export class UnderConstruction extends SceneController {
     /** The lights this game mode added, removed again on destroy. */
     private readonly addedLights: Object3D[] = [];
     /** The sky, used as the background and as the light from all around. */
     private skyTexture: DataTexture | null = null;
+    /** The drifting dust; null before `createScene`. */
+    private dust: Sprite | null = null;
+    /** How long the dust has drifted, in seconds. The graphics card works out every mote's place from it. */
+    private readonly dustTime = uniform(0);
+    /** How fast the dust drifts: 1, or less when the visitor asked for reduced motion. */
+    private dustSpeed: number = 1;
+    /** True while the overlay has paused the scene. */
+    private isPaused: boolean = false;
+    /** Stops or continues the dust when the overlay asks. */
+    private readonly pauseHandler = (data: MessageData): void => {
+        this.isPaused = (data as PauseRequest)?.paused === true;
+    };
     /** Answers the overlay's `demo:ping`. */
     private readonly pingHandler = (_data: MessageData, envelope: MessageEnvelope): void => {
         SceneManager.EventBus.Reply(envelope, { pong: true });
@@ -117,6 +156,7 @@ export class UnderConstruction extends SceneController {
         this.addSun();
         this.addWorkLight();
         this.enableShadows();
+        this.addDust();
         camera.position.copy(CAMERA_POSITION);
         camera.lookAt(CAMERA_POSITION.clone().add(CAMERA_DIRECTION));
         camera.fov = CAMERA_FIELD_OF_VIEW;
@@ -124,11 +164,22 @@ export class UnderConstruction extends SceneController {
         camera.far = CAMERA_FAR_PLANE;
         camera.updateProjectionMatrix();
         SceneManager.EventBus.OnMessage(DEMO_PING_MESSAGE, this.pingHandler);
+        SceneManager.EventBus.OnMessage(GAME_PAUSE_MESSAGE, this.pauseHandler);
     }
 
-    /** Stops answering `demo:ping` and releases the lights and the sky. */
+    /** Moves the dust on, unless the scene is paused. */
+    protected update(): void {
+        if (this.isPaused) return;
+        this.dustTime.value += SceneManager.GetDeltaSeconds(this.scene) * this.dustSpeed;
+    }
+
+    /** Stops listening to the overlay and releases the dust, the lights and the sky. */
     protected destroy(): void {
         SceneManager.EventBus.RemoveHandler(DEMO_PING_MESSAGE, this.pingHandler);
+        SceneManager.EventBus.RemoveHandler(GAME_PAUSE_MESSAGE, this.pauseHandler);
+        this.dust?.removeFromParent();
+        this.dust?.material.dispose();
+        this.dust = null;
         for (const light of this.addedLights) light.removeFromParent();
         this.addedLights.length = 0;
         this.scene.background = null;
@@ -200,6 +251,31 @@ export class UnderConstruction extends SceneController {
         workLight.shadow.camera.near = WORK_LIGHT_SHADOW_NEAR_PLANE;
         this.scene.add(workLight, workLight.target);
         this.addedLights.push(workLight, workLight.target);
+    }
+
+    /**
+     * Adds the dust: soft dots drawn in one call, each with its own place, size, life and drift made from its number. A
+     * mote is invisible at both ends of its life, so it starts again without a jump.
+     */
+    private addDust(): void {
+        this.dustSpeed = window.matchMedia(REDUCED_MOTION_QUERY).matches ? DUST_REDUCED_MOTION_SPEED_FACTOR : 1;
+        /** A fixed random number per mote, from 0 to 1; each use has its own salt. */
+        const random = (salt: number) => hash(instanceIndex.add(salt * DUST_COUNT));
+        const lifetime = mix(float(DUST_LIFETIME_MINIMUM), float(DUST_LIFETIME_MAXIMUM), random(0));
+        const age = fract(this.dustTime.div(lifetime).add(random(1)));
+        const start = vec3(random(2), random(3), random(4)).sub(0.5).mul(vec3(DUST_AIR_SIZE)).add(vec3(DUST_AIR_CENTER));
+        const drift = mix(vec3(DUST_DRIFT_MINIMUM), vec3(DUST_DRIFT_MAXIMUM), vec3(random(5), random(6), random(7)));
+        const dot = saturate(oneMinus(uv().distance(vec2(0.5)).mul(2)));
+        const fade = saturate(min(age, oneMinus(age)).mul(DUST_FADES_PER_LIFE)).toVarying();
+        const material: SpriteNodeMaterial = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false });
+        material.positionNode = start.add(drift.mul(age.mul(lifetime)));
+        material.scaleNode = vec2(mix(float(DUST_SIZE_MINIMUM), float(DUST_SIZE_MAXIMUM), random(8)));
+        material.colorNode = vec3(DUST_COLOR);
+        material.opacityNode = dot.mul(dot).mul(fade).mul(DUST_PEAK_OPACITY);
+        this.dust = new Sprite(material);
+        this.dust.count = DUST_COUNT;
+        this.dust.frustumCulled = false; // Its own place is one point; the motes fill a room
+        this.scene.add(this.dust);
     }
 
     /** Makes every mesh of the scene cast and receive shadows. */
